@@ -824,3 +824,99 @@ input:focus, select:focus, textarea:focus {
         max-width: 100%;
     }
 }
+
+
+/* === Multi-Screen Responsive Hardening (Desktop / Tablet / Mobile) === */
+html, body {
+    overflow-x: hidden;
+}
+
+.dashboard-grid > *,
+.stats-grid > *,
+.form-grid > *,
+.auth-shell > * {
+    min-width: 0;
+}
+
+canvas {
+    max-width: 100% !important;
+}
+
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 1024px) {
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .nav-inner {
+        flex-wrap: wrap;
+        padding: 8px 16px;
+    }
+
+    .site-nav__list {
+        order: 3;
+        width: 100%;
+    }
+
+    .site-nav__list a {
+        width: 100%;
+    }
+
+    .nav-account {
+        margin-left: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .container {
+        padding: 0 14px;
+    }
+
+    .main-content {
+        padding-top: 16px;
+        padding-bottom: 28px;
+    }
+
+    .card {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-visual,
+    .auth-form-panel {
+        padding: 20px 16px;
+    }
+
+    .auth-badges {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-note,
+    .auth-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .map-box {
+        height: 280px;
+    }
+
+    .map-box-tall {
+        height: 380px;
+    }
+
+    .page-header {
+        padding: 16px;
+    }
+}
