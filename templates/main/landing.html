@@ -7,23 +7,21 @@
 <section class="card hero hero-split">
     <div class="hero-copy">
         <p class="eyebrow">Bengaluru Civic Infrastructure Portal</p>
-        <h2>Safer roads through citizen reporting &amp; accountable repairs.</h2>
+        <h2>Report Road Damage. Track Every Repair.</h2>
         <p class="hero-lead">
-            Spot a pothole, waterlogged street, or damaged highway? Report it with a live map pin and photo.
-            Our Control Room routes every ticket to the exact authority—<strong>GBA</strong>, <strong>BWSSB</strong>, <strong>NHAI</strong>, or <strong>BBMP</strong>—and tracks it until repaired.
+            Pin potholes, waterlogging, or highway damage&mdash;routed to <strong>GBA</strong>, <strong>BWSSB</strong>, <strong>NHAI</strong>, or <strong>BBMP</strong>.
         </p>
         <div class="hero-cta">
             {% if request.user.is_authenticated %}
-                <a href="{% url 'dashboard' %}" class="button">Go to My Dashboard</a>
                 {% if role == 'citizen' %}
-                    <a href="{% url 'complaint_create' %}" class="button btn-outline">Raise a Complaint</a>
+                    <a href="{% url 'complaint_create' %}" class="button">Report Road Damage</a>
+                {% else %}
+                    <a href="{% url 'dashboard' %}" class="button">Go to Dashboard</a>
                 {% endif %}
             {% else %}
-                <a href="{% url 'register' %}" class="button">Report an Issue (Free)</a>
-                <a href="{% url 'login' %}" class="button btn-outline">Login</a>
+                <a href="{% url 'register' %}" class="button">Report Road Damage</a>
             {% endif %}
             <a href="{% url 'track_ticket' %}" class="button btn-outline">Track Ticket ID</a>
-            <a href="{% url 'public_map' %}" class="button btn-outline">Live Map</a>
         </div>
     </div>
 
@@ -34,55 +32,16 @@
     </div>
 </section>
 
-<section class="steps-grid">
-    <div class="card step-card">
-        <span class="step-num">1</span>
-        <h3>Pin &amp; Report</h3>
-        <p>Select the damage type, pin the exact GPS spot on the map, upload a photo, and download your official PDF receipt.</p>
-    </div>
-    <div class="card step-card">
-        <span class="step-num">2</span>
-        <h3>Central Routing</h3>
-        <p>The Super Administrator routes each ticket to GBA, BWSSB, NHAI, or BBMP with severity-based SLA deadlines.</p>
-    </div>
-    <div class="card step-card">
-        <span class="step-num">3</span>
-        <h3>Verified Repair</h3>
-        <p>Authorities upload after-repair photo proof. Track live progress anytime using your Ticket ID or the Public Map.</p>
-    </div>
-</section>
-
-<section class="stats-grid">
-    <div class="stat-box">
-        <h3>Total Reports</h3>
-        <p>{{ stats.total }}</p>
-    </div>
-    <div class="stat-box">
-        <h3>Open Issues</h3>
-        <p>{{ stats.open }}</p>
-    </div>
-    <div class="stat-box">
-        <h3>Resolved / Closed</h3>
-        <p>{{ stats.resolved }}</p>
-    </div>
-    <div class="stat-box">
-        <h3>Authorities</h3>
-        <p>{{ stats.authorities }}</p>
-    </div>
-</section>
-
 <section class="dashboard-grid">
     <div class="card">
         <h3>Responsible Authorities</h3>
         <ul class="report-list">
             {% for auth in authorities %}
             <li>
-                <div class="report-item-head">
-                    <strong>{{ auth.code }} &mdash; {{ auth.name }}</strong>
+                <div class="report-item-head" style="margin-bottom:0;">
+                    <span><strong>{{ auth.code }}</strong> &mdash; {{ auth.name }}</span>
                     <span class="status-badge status-assigned-badge">{{ auth.resolved }}/{{ auth.handled }} resolved</span>
                 </div>
-                <p>{{ auth.description }}</p>
-                {% if auth.helpline %}<small>Helpline: {{ auth.helpline }}</small>{% endif %}
             </li>
             {% endfor %}
         </ul>
@@ -97,10 +56,10 @@
                     <strong>{{ item.ticket_id }} &middot; {{ item.road_name }}</strong>
                     <span class="status-badge status-{{ item.status_slug }}-badge">{{ item.status }}</span>
                 </div>
-                <p>{{ item.category.name }} &middot; {{ item.ward.name }} &middot; Handled by <strong>{{ item.assigned_authority.code|default:"—" }}</strong></p>
+                <p style="margin-bottom:0;">{{ item.category.name }} &middot; {{ item.ward.name }} &middot; <strong>{{ item.assigned_authority.code|default:"—" }}</strong></p>
             </li>
             {% empty %}
-            <li><p>No resolved repairs recorded yet.</p></li>
+            <li><p style="margin-bottom:0;">No resolved repairs recorded yet.</p></li>
             {% endfor %}
         </ul>
     </div>
