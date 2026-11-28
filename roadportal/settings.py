@@ -47,7 +47,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "lab3project.urls"
+ROOT_URLCONF = "roadportal.urls"
 
 TEMPLATES = [
     {
@@ -60,12 +60,13 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "main.access.user_role",
             ],
         },
     }
 ]
 
-WSGI_APPLICATION = "lab3project.wsgi.application"
+WSGI_APPLICATION = "roadportal.wsgi.application"
 
 DATABASES = {
     "default": {
@@ -107,6 +108,7 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 LOGIN_URL = "/login/"
-LOGIN_REDIRECT_URL = "/complaints/create/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/login/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

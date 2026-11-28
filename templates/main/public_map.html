@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Live Map{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Public Transparency</p>
+        <h2>Bengaluru Road Damage Live Map</h2>
+        <p>Markers are color-coded by assigned authority. Click any marker to inspect ticket details.</p>
+    </div>
+    <div>
+        <label for="map-authority-filter" style="font-size:0.85rem;">Filter by Authority</label>
+        <select id="map-authority-filter" class="input">
+            <option value="">All Authorities</option>
+            {% for a in authorities %}
+                <option value="{{ a.code }}">{{ a.code }} &mdash; {{ a.name }}</option>
+            {% endfor %}
+            <option value="Unassigned">Unassigned</option>
+        </select>
+    </div>
+</section>
+
+<section class="card">
+    <div id="map-legend" style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; align-items:center;">
+        <strong style="font-size:0.85rem; color:var(--navy);">Legend:</strong>
+    </div>
+    <div id="public-map" class="map-box map-box-tall"></div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const map = L.map("public-map").setView([12.9716, 77.5946], 12);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; OpenStreetMap contributors",
+        maxZoom: 19
+    }).addTo(map);
+
+    const authorityColors = {
+        "GBA": "#2563eb",        // Blue
+        "BWSSB": "#0891b2",      // Cyan / Teal
+        "NHAI": "#dc2626",       // Red
+        "BBMP": "#16a34a",       // Green
+        "Unassigned": "#64748b"  // Slate Grey
+    };
+    const fallbackPalette = ["#9333ea", "#ea580c", "#db2777", "#0d9488", "#ca8a04"];
+    let fallbackIdx = 0;
+
+    const colorForAuthority = (code) => {
+        if (!code) return authorityColors["Unassigned"];
+        if (!authorityColors[code]) {
+            authorityColors[code] = fallbackPalette[fallbackIdx % fallbackPalette.length];
+            fallbackIdx += 1;
+        }
+        return authorityColors[code];
+    };
+
+    // Populate legend dynamically from all authorities in the filter dropdown
+    const legendEl = document.getElementById("map-legend");
+    const filterEl = document.getElementById("map-authority-filter");
+    Array.from(filterEl.options).forEach((opt) => {
+        if (!opt.value) return;
+        const color = colorForAuthority(opt.value);
+        const item = document.createElement("span");
+        item.style.cssText = "display:inline-flex; align-items:center; gap:6px; font-size:0.85rem; font-weight:600; color:var(--text);";
+        item.innerHTML = `<span style="width:12px; height:12px; border-radius:50%; background:${color}; border:1.5px solid #0f172a; display:inline-block;"></span>${opt.value}`;
+        legendEl.appendChild(item);
+    });
+
+    const layer = L.layerGroup().addTo(map);
+    const res = await fetch("{% url 'api_map_data' %}");
+    const payload = await res.json();
+    const all = payload.complaints || [];
+
+    const renderMarkers = (authFilter) => {
+        layer.clearLayers();
+        all.filter(c => !authFilter || c.authority === authFilter).forEach((c) => {
+            const marker = L.circleMarker([c.lat, c.lng], {
+                radius: 9,
+                color: "#0f172a",
+                weight: 1.5,
+                fillColor: colorForAuthority(c.authority),
+                fillOpacity: 0.92
+            });
+            marker.bindPopup(
+                `<strong>${c.ticket}</strong> (${c.severity})<br>` +
+                `${c.category} &middot; ${c.road}<br>` +
+                `Ward: ${c.ward}<br>` +
+                `Authority: <strong>${c.authority}</strong> &middot; Status: ${c.status}<br>` +
+                `Supports: ${c.supports}<br>` +
+                `<a href="${c.url}">Track status</a>`
+            );
+            marker.addTo(layer);
+        });
+    };
+
+    renderMarkers("");
+    filterEl.addEventListener("change", (e) => {
+        renderMarkers(e.target.value);
+    });
+});
+</script>
+{% endblock %}

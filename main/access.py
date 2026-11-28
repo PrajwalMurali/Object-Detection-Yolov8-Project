@@ -1,0 +1,58 @@
+"""Role helpers and server-side access-control decorators."""
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth.views import redirect_to_login
+from django.shortcuts import redirect
+
+from .models import UserProfile
+
+
+def get_profile(user):
+    """Return the user's profile, creating one if it is missing."""
+    if not user.is_authenticated:
+        return None
+    try:
+        return user.profile
+    except UserProfile.DoesNotExist:
+        role = UserProfile.ROLE_SUPER_ADMIN if user.is_superuser else UserProfile.ROLE_CITIZEN
+        return UserProfile.objects.create(user=user, role=role)
+
+
+def get_role(user):
+    profile = get_profile(user)
+    return profile.role if profile else None
+
+
+def role_required(*roles):
+    """Allow the view only for logged-in users whose role is in ``roles``."""
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                return redirect_to_login(request.get_full_path())
+            if get_role(request.user) not in roles:
+                messages.error(request, "You do not have permission to access that page.")
+                return redirect("dashboard")
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+citizen_required = role_required(UserProfile.ROLE_CITIZEN)
+super_admin_required = role_required(UserProfile.ROLE_SUPER_ADMIN)
+officer_required = role_required(UserProfile.ROLE_OFFICER)
+staff_roles_required = role_required(UserProfile.ROLE_SUPER_ADMIN, UserProfile.ROLE_OFFICER)
+
+
+def user_role(request):
+    """Template context processor exposing ``role`` and ``user_authority``."""
+    profile = get_profile(request.user) if hasattr(request, "user") else None
+    return {
+        "role": profile.role if profile else None,
+        "user_authority": profile.authority if profile else None,
+    }
+

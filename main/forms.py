@@ -1,0 +1,271 @@
+"""ModelForms and Forms used for data entry and validation."""
+from django import forms
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
+from django.core.validators import RegexValidator
+
+from .models import (
+    LAT_MAX, LAT_MIN, LNG_MAX, LNG_MIN,
+    Authority, Complaint, DamageCategory, Feedback, RoutingRule, UserProfile, Ward,
+)
+
+phone_validator = RegexValidator(r"^[6-9]\d{9}$", "Enter a valid 10-digit Indian mobile number.")
+MAX_PHOTO_MB = 5
+
+
+def validate_photo(photo):
+    if photo and hasattr(photo, "size") and photo.size > MAX_PHOTO_MB * 1024 * 1024:
+        raise forms.ValidationError(f"Photo must be smaller than {MAX_PHOTO_MB} MB.")
+    return photo
+
+
+class StyledFormMixin:
+    """Adds a CSS class to every widget."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field.widget, (forms.CheckboxInput, forms.RadioSelect, forms.HiddenInput)):
+                field.widget.attrs.setdefault("class", "input")
+
+
+# ---------------------------------------------------------------- accounts
+class CitizenRegistrationForm(StyledFormMixin, UserCreationForm):
+    first_name = forms.CharField(label="Full name", max_length=150)
+    email = forms.EmailField()
+    phone = forms.CharField(max_length=10, validators=[phone_validator], help_text="10-digit mobile number")
+
+    class Meta:
+        model = User
+        fields = ["username", "first_name", "email", "phone"]
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return email
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.email = self.cleaned_data["email"]
+        user.first_name = self.cleaned_data["first_name"]
+        if commit:
+            user.save()
+            UserProfile.objects.create(
+                user=user, role=UserProfile.ROLE_CITIZEN, phone=self.cleaned_data["phone"]
+            )
+        return user
+
+
+class OfficerAccountForm(StyledFormMixin, forms.Form):
+    authority = forms.ModelChoiceField(queryset=Authority.objects.all())
+    username = forms.CharField(max_length=150)
+    email = forms.EmailField(required=False)
+    password = forms.CharField(widget=forms.PasswordInput, min_length=6)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("This username is already taken.")
+        return username
+
+    def clean_authority(self):
+        authority = self.cleaned_data["authority"]
+        if UserProfile.objects.filter(authority=authority, role=UserProfile.ROLE_OFFICER).exists():
+            raise forms.ValidationError(f"{authority.code} already has a login (one login per authority).")
+        return authority
+
+    def save(self):
+        data = self.cleaned_data
+        user = User.objects.create_user(username=data["username"], email=data["email"], password=data["password"])
+        UserProfile.objects.create(user=user, role=UserProfile.ROLE_OFFICER, authority=data["authority"])
+        return user
+
+
+# ---------------------------------------------------------------- complaints
+class ComplaintForm(StyledFormMixin, forms.ModelForm):
+    reporter_name = forms.CharField(label="Your Name", max_length=150, required=True,
+                                    widget=forms.TextInput(attrs={"placeholder": "Enter your full name"}))
+    reporter_phone = forms.CharField(label="Phone Number", max_length=10, required=True,
+                                     validators=[phone_validator],
+                                     widget=forms.TextInput(attrs={"placeholder": "10-digit mobile number"}))
+    custom_category = forms.CharField(
+        label="Or Type Custom Damage Type", max_length=100, required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Garbage Dumping, Fallen Tree"}),
+    )
+    custom_ward = forms.CharField(
+        label="Or Type Custom Ward", max_length=100, required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. HSR Layout"}),
+    )
+
+    class Meta:
+        model = Complaint
+        fields = [
+            "reporter_name", "reporter_phone",
+            "category", "road_type", "road_name", "ward", "landmark",
+            "latitude", "longitude", "severity", "description", "photo",
+        ]
+        widgets = {
+            "latitude": forms.HiddenInput(),
+            "longitude": forms.HiddenInput(),
+            "description": forms.Textarea(attrs={"rows": 4, "placeholder": "Describe the damage, size, risk to traffic..."}),
+            "road_name": forms.TextInput(attrs={"placeholder": "e.g. Hosur Road"}),
+            "landmark": forms.TextInput(attrs={"placeholder": "e.g. Near Forum Mall signal"}),
+        }
+        error_messages = {
+            "latitude": {"required": "Please pin the location on the map."},
+            "longitude": {"required": "Please pin the location on the map."},
+        }
+
+    def __init__(self, *args, require_photo=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].required = False
+        self.fields["ward"].required = False
+        self.fields["photo"].required = require_photo and not (self.instance and self.instance.photo)
+        self.fields["photo"].widget.attrs["accept"] = "image/*"
+        self.fields["category"].empty_label = "Select damage type (or type below)"
+        self.fields["ward"].empty_label = "Select ward (or type below)"
+
+    def clean_photo(self):
+        return validate_photo(self.cleaned_data.get("photo"))
+
+    def clean_description(self):
+        text = self.cleaned_data["description"].strip()
+        if len(text) < 15:
+            raise forms.ValidationError("Please describe the problem in at least 15 characters.")
+        return text
+
+    def clean(self):
+        cleaned = super().clean()
+        cat = cleaned.get("category")
+        custom_cat = (cleaned.get("custom_category") or "").strip()
+        if not cat and not custom_cat:
+            self.add_error("category", "Select a damage type or type a custom one.")
+        elif custom_cat and not cat:
+            existing = DamageCategory.objects.filter(name__iexact=custom_cat).first()
+            if existing:
+                cleaned["category"] = existing
+            else:
+                cleaned["category"] = DamageCategory.objects.create(
+                    name=custom_cat,
+                    default_severity=cleaned.get("severity") or "Medium",
+                    description="Citizen-submitted custom damage category.",
+                )
+
+        ward = cleaned.get("ward")
+        custom_ward = (cleaned.get("custom_ward") or "").strip()
+        if not ward and not custom_ward:
+            self.add_error("ward", "Select a ward or type a custom one.")
+        elif custom_ward and not ward:
+            existing_w = Ward.objects.filter(name__iexact=custom_ward).first()
+            if existing_w:
+                cleaned["ward"] = existing_w
+            else:
+                cleaned["ward"] = Ward.objects.create(name=custom_ward, zone="City")
+
+        lat, lng = cleaned.get("latitude"), cleaned.get("longitude")
+        if lat is not None and lng is not None:
+            if not (LAT_MIN <= float(lat) <= LAT_MAX and LNG_MIN <= float(lng) <= LNG_MAX):
+                raise forms.ValidationError("The pinned location must be inside Bengaluru.")
+        return cleaned
+
+
+class AssignForm(StyledFormMixin, forms.ModelForm):
+    remark = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}),
+                             help_text="Visible to the citizen and the authority.")
+
+    class Meta:
+        model = Complaint
+        fields = ["assigned_authority", "severity"]
+        labels = {"assigned_authority": "Assign to authority"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["assigned_authority"].required = True
+        if not self.instance.assigned_authority and self.instance.suggested_authority:
+            self.initial["assigned_authority"] = self.instance.suggested_authority
+
+
+class RemarkForm(StyledFormMixin, forms.Form):
+    remark = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class OptionalRemarkForm(StyledFormMixin, forms.Form):
+    remark = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
+
+
+class ResolveForm(StyledFormMixin, forms.ModelForm):
+    remark = forms.CharField(widget=forms.Textarea(attrs={"rows": 2}), label="Work done")
+
+    class Meta:
+        model = Complaint
+        fields = ["resolution_photo"]
+        labels = {"resolution_photo": "After-repair photo"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["resolution_photo"].required = True
+        self.fields["resolution_photo"].widget.attrs["accept"] = "image/*"
+
+    def clean_resolution_photo(self):
+        return validate_photo(self.cleaned_data.get("resolution_photo"))
+
+
+class FeedbackForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Feedback
+        fields = ["rating", "comment"]
+        widgets = {
+            "rating": forms.Select(choices=[(i, f"{i} ★") for i in range(5, 0, -1)]),
+            "comment": forms.Textarea(attrs={"rows": 2, "placeholder": "Optional comment"}),
+        }
+
+    def clean_rating(self):
+        rating = self.cleaned_data["rating"]
+        if not 1 <= rating <= 5:
+            raise forms.ValidationError("Rating must be between 1 and 5.")
+        return rating
+
+
+class ComplaintFilterForm(forms.Form):
+    q = forms.CharField(required=False, label="Search",
+                        widget=forms.TextInput(attrs={"placeholder": "Ticket, road, landmark", "class": "input"}))
+    status = forms.ChoiceField(required=False, choices=[("", "All statuses")] + Complaint.STATUS_CHOICES,
+                               widget=forms.Select(attrs={"class": "input"}))
+    authority = forms.ModelChoiceField(required=False, queryset=Authority.objects.all(), empty_label="All authorities",
+                                       widget=forms.Select(attrs={"class": "input"}))
+    category = forms.ModelChoiceField(required=False, queryset=DamageCategory.objects.all(), empty_label="All categories",
+                                      widget=forms.Select(attrs={"class": "input"}))
+    severity = forms.ChoiceField(required=False, choices=[("", "All severities")] + Complaint.SEVERITY_CHOICES,
+                                 widget=forms.Select(attrs={"class": "input"}))
+
+
+# ---------------------------------------------------------------- master data
+class AuthorityForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Authority
+        fields = ["code", "name", "description", "helpline", "email"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def clean_code(self):
+        return self.cleaned_data["code"].strip().upper()
+
+
+class DamageCategoryForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = DamageCategory
+        fields = ["name", "description", "default_severity"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+
+class WardForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Ward
+        fields = ["name", "zone"]
+
+
+class RoutingRuleForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = RoutingRule
+        fields = ["category", "road_type", "authority"]
+

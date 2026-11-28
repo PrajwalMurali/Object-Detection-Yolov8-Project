@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ complaint.ticket_id }}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">{{ complaint.ticket_id }} &middot; {{ complaint.road_type }}</p>
+        <h2>{{ complaint.category.name }} on {{ complaint.road_name }}</h2>
+        <p>
+            Ward: <strong>{{ complaint.ward.name }}</strong> ({{ complaint.ward.zone }})
+            {% if complaint.landmark %} &middot; Landmark: {{ complaint.landmark }}{% endif %}
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <span class="status-badge status-{{ complaint.status_slug }}-badge">{{ complaint.status }}</span>
+            <span class="severity-badge severity-{{ complaint.severity|lower }}-badge">{{ complaint.severity }} Severity</span>
+            {% if complaint.is_overdue %}<span class="overdue-badge">Overdue</span>{% endif %}
+            <span class="status-badge status-assigned-badge">
+                Authority: {{ complaint.assigned_authority.code|default:"Unassigned" }}
+            </span>
+            {% if complaint.suggested_authority and not complaint.assigned_authority %}
+                <span class="status-badge status-submitted-badge">
+                    Suggested: {{ complaint.suggested_authority.code }}
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        {% if role == 'citizen' and not is_owner and complaint.is_open %}
+            <button type="button" id="support-btn"
+                    data-url="{% url 'api_toggle_support' complaint.pk %}"
+                    class="button btn-sm {% if has_supported %}supported{% else %}btn-outline{% endif %}">
+                <span id="support-label">{% if has_supported %}Supported (undo){% else %}Me too! Support{% endif %}</span>
+                (<span id="support-count">{{ complaint.support_count }}</span>)
+            </button>
+        {% else %}
+            <span class="status-badge status-submitted-badge">Supporters: {{ complaint.support_count }}</span>
+        {% endif %}
+
+        <a href="{% url 'complaint_pdf' complaint.pk %}"
+           class="button btn-sm btn-outline"
+           onclick="return confirm('Are you sure you want to download the PDF for {{ complaint.ticket_id }}?');">
+            Download PDF
+        </a>
+
+        {% if role == 'super_admin' or is_owner and complaint.status == 'Submitted' %}
+            <a href="{% url 'complaint_edit' complaint.pk %}" class="button btn-sm btn-outline">Edit</a>
+            <a href="{% url 'complaint_delete' complaint.pk %}" class="button btn-sm btn-danger">Delete</a>
+        {% endif %}
+    </div>
+</section>
+
+<section class="dashboard-grid">
+    <div class="card">
+        <h3>Issue Details</h3>
+        <p>{{ complaint.description }}</p>
+        <p><small>
+            Reported on {{ complaint.created_at|date:"d M Y, H:i" }}
+            {% if complaint.due_at %} &middot; Due by {{ complaint.due_at|date:"d M Y, H:i" }}{% endif %}
+            {% if complaint.resolved_at %} &middot; Resolved on {{ complaint.resolved_at|date:"d M Y, H:i" }}{% endif %}
+        </small></p>
+        {% if role != 'citizen' or is_owner %}
+            <p><small>Reporter: <strong>{{ complaint.reporter_name|default:complaint.citizen.first_name|default:complaint.citizen.username }}</strong>
+            {% if complaint.reporter_phone %} ({{ complaint.reporter_phone }}){% elif complaint.citizen.profile.phone %} ({{ complaint.citizen.profile.phone }}){% endif %}</small></p>
+        {% endif %}
+
+        <div id="detail-map" class="map-box" style="height:240px; margin-top:14px;"></div>
+    </div>
+
+    <div class="card">
+        <h3>Evidence Photos</h3>
+        <div class="photo-grid">
+            <div class="photo-card">
+                <p><strong>Before (Citizen Photo)</strong></p>
+                {% if complaint.photo %}
+                    <a href="{{ complaint.photo.url }}" target="_blank">
+                        <img src="{{ complaint.photo.url }}" alt="Reported road damage">
+                    </a>
+                {% else %}
+                    <p><small>No photo uploaded.</small></p>
+                {% endif %}
+            </div>
+            <div class="photo-card">
+                <p><strong>After (Repair Photo)</strong></p>
+                {% if complaint.resolution_photo %}
+                    <a href="{{ complaint.resolution_photo.url }}" target="_blank">
+                        <img src="{{ complaint.resolution_photo.url }}" alt="Repair proof">
+                    </a>
+                {% else %}
+                    <p><small>Pending repair completion.</small></p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{% if role == 'super_admin' %}
+<section class="card">
+    <h3>Control Room Actions (Super Administrator)</h3>
+    <div class="dashboard-grid">
+        {% if complaint.status == 'Submitted' or complaint.status == 'Returned' or complaint.status == 'Assigned' %}
+        <form method="post" action="{% url 'complaint_assign' complaint.pk %}">
+            {% csrf_token %}
+            <h4>Assign / Reassign Authority</h4>
+            {{ assign_form.as_p }}
+            <button type="submit" class="button" style="margin-top:10px;">Confirm &amp; Assign</button>
+        </form>
+        {% endif %}
+
+        <div style="display:grid; gap:16px;">
+            {% if complaint.status == 'Resolved' %}
+            <form method="post" action="{% url 'complaint_close' complaint.pk %}">
+                {% csrf_token %}
+                <h4>Verify Repair &amp; Close</h4>
+                {{ optional_remark_form.as_p }}
+                <button type="submit" class="button btn-success" style="margin-top:10px;">Verify &amp; Close</button>
+            </form>
+            {% endif %}
+
+            {% if complaint.status == 'Submitted' or complaint.status == 'Returned' %}
+            <form method="post" action="{% url 'complaint_reject' complaint.pk %}">
+                {% csrf_token %}
+                <h4>Reject (Invalid / Duplicate)</h4>
+                {{ remark_form.as_p }}
+                <button type="submit" class="button btn-danger" style="margin-top:10px;">Reject Complaint</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+{% if role == 'officer' %}
+<section class="card">
+    <h3>{{ user_authority.code }} Officer Actions</h3>
+    {% if complaint.status == 'Assigned' or complaint.status == 'Reopened' %}
+    <div class="dashboard-grid">
+        <form method="post" action="{% url 'complaint_accept' complaint.pk %}">
+            {% csrf_token %}
+            <h4>Accept &amp; Start Work</h4>
+            {{ optional_remark_form.as_p }}
+            <button type="submit" class="button btn-success" style="margin-top:10px;">Accept Work Order</button>
+        </form>
+        <form method="post" action="{% url 'complaint_return' complaint.pk %}">
+            {% csrf_token %}
+            <h4>Return to Super Admin (Not Our Jurisdiction)</h4>
+            {{ remark_form.as_p }}
+            <button type="submit" class="button btn-danger" style="margin-top:10px;">Return Complaint</button>
+        </form>
+    </div>
+    {% elif complaint.status == 'In Progress' %}
+    <div class="dashboard-grid">
+        <form method="post" action="{% url 'complaint_progress' complaint.pk %}">
+            {% csrf_token %}
+            <h4>Post Progress Update</h4>
+            {{ remark_form.as_p }}
+            <button type="submit" class="button btn-outline" style="margin-top:10px;">Post Update</button>
+        </form>
+        <form method="post" action="{% url 'complaint_resolve' complaint.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <h4>Mark Resolved (After-Repair Photo Required)</h4>
+            {{ resolve_form.as_p }}
+            <button type="submit" class="button btn-success" style="margin-top:10px;">Submit Resolution</button>
+        </form>
+    </div>
+    {% else %}
+        <p>No pending actions in <strong>{{ complaint.status }}</strong> status.</p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if is_owner and complaint.status in 'Resolved,Closed' or feedback %}
+<section class="card">
+    <h3>Citizen Feedback</h3>
+    {% if feedback %}
+        <p><strong>Rating:</strong> {{ feedback.rating }} / 5 &mdash; {{ feedback.comment|default:"No comment" }}</p>
+    {% elif is_owner and complaint.status == 'Resolved' %}
+        <div class="dashboard-grid">
+            <form method="post" action="{% url 'complaint_feedback' complaint.pk %}">
+                {% csrf_token %}
+                <h4>Confirm Repair &amp; Rate</h4>
+                {{ feedback_form.as_p }}
+                <button type="submit" class="button btn-success" style="margin-top:10px;">Submit Feedback &amp; Close</button>
+            </form>
+            <form method="post" action="{% url 'complaint_reopen' complaint.pk %}">
+                {% csrf_token %}
+                <h4>Issue Not Fixed? Reopen</h4>
+                {{ remark_form.as_p }}
+                <button type="submit" class="button btn-danger" style="margin-top:10px;">Reopen Complaint</button>
+            </form>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+    <h3>Status Timeline</h3>
+    <ul class="timeline">
+        {% for u in updates %}
+        <li>
+            <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <strong>{% if u.from_status %}{{ u.from_status }} &rarr; {% endif %}{{ u.to_status }}</strong>
+                <small>{{ u.created_at|date:"d M Y, H:i" }} &middot; by {{ u.actor.username|default:"System" }}</small>
+            </div>
+            {% if u.remark %}<p style="margin:6px 0 0;">{{ u.remark }}</p>{% endif %}
+        </li>
+        {% empty %}
+        <li>No updates recorded yet.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const lat = {{ complaint.latitude }};
+    const lng = {{ complaint.longitude }};
+    const map = L.map("detail-map").setView([lat, lng], 15);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
+        maxZoom: 19
+    }).addTo(map);
+    L.marker([lat, lng]).addTo(map).bindPopup("{{ complaint.ticket_id }}: {{ complaint.road_name|escapejs }}").openPopup();
+});
+</script>
+{% endblock %}
+

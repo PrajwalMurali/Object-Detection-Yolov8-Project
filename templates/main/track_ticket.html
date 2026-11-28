@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Track Complaint{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Public Ticket Tracker</p>
+        <h2>Track Complaint by Ticket ID</h2>
+        <p>Enter your Ticket ID (e.g. <code>RD-2026-00001</code>) to check live status, assigned authority, and public timeline updates.</p>
+    </div>
+</section>
+
+<section class="card">
+    <form method="get" class="track-search-form">
+        <input type="text" name="ticket" value="{{ ticket_q }}" placeholder="Enter Ticket ID (e.g. RD-2026-00001)" class="input" required>
+        <button type="submit" class="button">Track Status</button>
+    </form>
+
+    {% if not_found %}
+        <div class="flash flash-error" style="margin-top:16px;">
+            <span>No complaint found with Ticket ID <strong>{{ ticket_q }}</strong>. Please check the ID and try again.</span>
+        </div>
+    {% endif %}
+</section>
+
+{% if complaint %}
+<section class="card">
+    <div class="page-header" style="background:none; padding:0; margin-bottom:18px; border:none; box-shadow:none;">
+        <div>
+            <p class="eyebrow">{{ complaint.ticket_id }} &middot; {{ complaint.road_type }}</p>
+            <h3>{{ complaint.category.name }} &mdash; {{ complaint.road_name }}</h3>
+            <p>Ward: <strong>{{ complaint.ward.name }}</strong> ({{ complaint.ward.zone }})</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <span class="status-badge status-{{ complaint.status_slug }}-badge">{{ complaint.status }}</span>
+            <span class="severity-badge severity-{{ complaint.severity|lower }}-badge">{{ complaint.severity }}</span>
+            <span class="status-badge status-assigned-badge">Authority: {{ complaint.assigned_authority.code|default:"Pending Routing" }}</span>
+        </div>
+    </div>
+
+    {% if request.user.is_authenticated and request.user.id == complaint.citizen_id %}
+        <div style="margin-bottom:16px;">
+            <a href="{% url 'complaint_detail' complaint.pk %}" class="button btn-sm">Open My Full Complaint Workspace &rarr;</a>
+        </div>
+    {% endif %}
+
+    <h4>Public Status Timeline</h4>
+    <ul class="timeline" style="margin-top:12px;">
+        {% for u in updates %}
+        <li>
+            <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <strong>{% if u.from_status %}{{ u.from_status }} &rarr; {% endif %}{{ u.to_status }}</strong>
+                <small>{{ u.created_at|date:"d M Y, H:i" }}</small>
+            </div>
+            {% if u.remark %}<p style="margin:6px 0 0;">{{ u.remark }}</p>{% endif %}
+        </li>
+        {% empty %}
+        <li>No public updates yet.</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endblock %}
+

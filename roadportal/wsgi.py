@@ -2,6 +2,6 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "lab3project.settings")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "roadportal.settings")
 
 application = get_wsgi_application()
