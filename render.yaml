@@ -3,7 +3,7 @@ services:
     name: road-damage-analytics
     env: python
     plan: free
-    buildCommand: ./build.sh
+    buildCommand: bash build.sh
     startCommand: gunicorn roadportal.wsgi:application
     envVars:
       - key: PYTHON_VERSION
