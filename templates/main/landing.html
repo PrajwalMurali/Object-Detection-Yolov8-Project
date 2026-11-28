@@ -15,53 +15,21 @@
             {% if request.user.is_authenticated %}
                 {% if role == 'citizen' %}
                     <a href="{% url 'complaint_create' %}" class="button">Report Road Damage</a>
+                    <a href="{% url 'my_complaints' %}" class="button btn-outline">My Complaints</a>
                 {% else %}
                     <a href="{% url 'dashboard' %}" class="button">Go to Dashboard</a>
                 {% endif %}
             {% else %}
                 <a href="{% url 'register' %}" class="button">Report Road Damage</a>
+                <a href="{% url 'login' %}" class="button btn-outline">Login</a>
             {% endif %}
-            <a href="{% url 'track_ticket' %}" class="button btn-outline">Track Ticket ID</a>
         </div>
     </div>
 
     <div class="hero-visual">
-        <img src="{% static 'img/gov-road-portal-hero.jpg' %}"
-             alt="Civic road damage reporting, GPS pinning, and municipal repair crew illustration"
+        <img src="{% static 'img/urban-road-maintenance.jpg' %}"
+             alt="Municipal civil engineers inspecting urban road surface repair"
              class="hero-svg">
-    </div>
-</section>
-
-<section class="dashboard-grid">
-    <div class="card">
-        <h3>Responsible Authorities</h3>
-        <ul class="report-list">
-            {% for auth in authorities %}
-            <li>
-                <div class="report-item-head" style="margin-bottom:0;">
-                    <span><strong>{{ auth.code }}</strong> &mdash; {{ auth.name }}</span>
-                    <span class="status-badge status-assigned-badge">{{ auth.resolved }}/{{ auth.handled }} resolved</span>
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-
-    <div class="card">
-        <h3>Recently Resolved Repairs</h3>
-        <ul class="report-list">
-            {% for item in recent_resolved %}
-            <li>
-                <div class="report-item-head">
-                    <strong>{{ item.ticket_id }} &middot; {{ item.road_name }}</strong>
-                    <span class="status-badge status-{{ item.status_slug }}-badge">{{ item.status }}</span>
-                </div>
-                <p style="margin-bottom:0;">{{ item.category.name }} &middot; {{ item.ward.name }} &middot; <strong>{{ item.assigned_authority.code|default:"—" }}</strong></p>
-            </li>
-            {% empty %}
-            <li><p style="margin-bottom:0;">No resolved repairs recorded yet.</p></li>
-            {% endfor %}
-        </ul>
     </div>
 </section>
 {% endblock %}
