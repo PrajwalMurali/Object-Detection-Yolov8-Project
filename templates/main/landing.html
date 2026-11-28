@@ -3,26 +3,79 @@
 {% block title %}Home{% endblock %}
 
 {% block content %}
-<section class="card hero page-header">
-    <div>
-        <p class="eyebrow">Bengaluru Civic Infrastructure</p>
-        <h2>Report road damage. Track every repair.</h2>
-        <p>
-            Submit potholes, waterlogging, or highway damage with a map pin and photo.
-            The central control room routes each issue to <strong>GBA</strong>, <strong>BWSSB</strong>, or <strong>NHAI</strong>.
+<section class="card hero hero-split">
+    <div class="hero-copy">
+        <p class="eyebrow">Bengaluru Civic Infrastructure Portal</p>
+        <h2>Safer roads through citizen reporting &amp; accountable repairs.</h2>
+        <p class="hero-lead">
+            Spot a pothole, waterlogged street, or damaged highway? Report it with a live map pin and photo.
+            Our Control Room routes every ticket to the exact authority—<strong>GBA</strong>, <strong>BWSSB</strong>, <strong>NHAI</strong>, or <strong>BBMP</strong>—and tracks it until repaired.
         </p>
-        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+        <div class="hero-cta">
             {% if request.user.is_authenticated %}
                 <a href="{% url 'dashboard' %}" class="button">Go to My Dashboard</a>
                 {% if role == 'citizen' %}
                     <a href="{% url 'complaint_create' %}" class="button btn-outline">Raise a Complaint</a>
                 {% endif %}
             {% else %}
-                <a href="{% url 'register' %}" class="button">Register as Citizen</a>
+                <a href="{% url 'register' %}" class="button">Report an Issue (Free)</a>
                 <a href="{% url 'login' %}" class="button btn-outline">Login</a>
             {% endif %}
-            <a href="{% url 'public_map' %}" class="button btn-outline">View Live Map</a>
+            <a href="{% url 'track_ticket' %}" class="button btn-outline">Track Ticket ID</a>
+            <a href="{% url 'public_map' %}" class="button btn-outline">Live Map</a>
         </div>
+    </div>
+
+    <div class="hero-visual" aria-hidden="true">
+        <svg viewBox="0 0 420 280" fill="none" xmlns="http://www.w3.org/2000/svg" class="hero-svg">
+            <rect width="420" height="280" rx="18" fill="#0F2942"/>
+            <path d="M0 210 Q140 160 260 205 T420 185 L420 280 L0 280 Z" fill="#163E63"/>
+            <path d="M40 235 L380 235" stroke="#FBBF24" stroke-width="3" stroke-dasharray="14 10" stroke-linecap="round"/>
+            <rect x="28" y="26" width="165" height="92" rx="12" fill="#FFFFFF" fill-opacity="0.96"/>
+            <circle cx="52" cy="52" r="12" fill="#DBEAFE"/>
+            <path d="M52 45 C48.7 45 46 47.7 46 51 C46 55.5 52 61 52 61 C52 61 58 55.5 58 51 C58 47.7 55.3 45 52 45 Z" fill="#2563EB"/>
+            <rect x="74" y="44" width="96" height="8" rx="4" fill="#0F2942"/>
+            <rect x="74" y="58" width="68" height="6" rx="3" fill="#94A3B8"/>
+            <rect x="40" y="80" width="54" height="20" rx="10" fill="#FEE2E2"/>
+            <text x="67" y="94" text-anchor="middle" fill="#B91C1C" font-size="9" font-weight="700" font-family="sans-serif">POTHOLE</text>
+            <rect x="102" y="80" width="74" height="20" rx="10" fill="#DCFCE7"/>
+            <text x="139" y="94" text-anchor="middle" fill="#15803D" font-size="9" font-weight="700" font-family="sans-serif">GPS PINNED</text>
+
+            <path d="M198 72 L236 72" stroke="#FBBF24" stroke-width="2.5" stroke-dasharray="4 4"/>
+            <polygon points="236,67 246,72 236,77" fill="#FBBF24"/>
+
+            <rect x="250" y="26" width="142" height="114" rx="12" fill="#FFFFFF" fill-opacity="0.96"/>
+            <text x="266" y="47" fill="#0F2942" font-size="10" font-weight="700" font-family="sans-serif">AUTO-ROUTED TO</text>
+            <rect x="266" y="58" width="110" height="20" rx="6" fill="#DBEAFE"/>
+            <text x="321" y="71" text-anchor="middle" fill="#1D4ED8" font-size="9.5" font-weight="700" font-family="sans-serif">GBA · City Roads</text>
+            <rect x="266" y="84" width="110" height="20" rx="6" fill="#CFFAFE"/>
+            <text x="321" y="97" text-anchor="middle" fill="#0E7490" font-size="9.5" font-weight="700" font-family="sans-serif">BWSSB · Water/Drain</text>
+            <rect x="266" y="110" width="110" height="20" rx="6" fill="#FEE2E2"/>
+            <text x="321" y="123" text-anchor="middle" fill="#B91C1C" font-size="9.5" font-weight="700" font-family="sans-serif">NHAI · Highways</text>
+
+            <rect x="120" y="160" width="180" height="38" rx="19" fill="#15803D"/>
+            <circle cx="142" cy="179" r="10" fill="#FFFFFF"/>
+            <path d="M137 179 L140.5 182.5 L147 175.5" stroke="#15803D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="220" y="183" text-anchor="middle" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="sans-serif">Verified Repair &amp; PDF</text>
+        </svg>
+    </div>
+</section>
+
+<section class="steps-grid">
+    <div class="card step-card">
+        <span class="step-num">1</span>
+        <h3>Pin &amp; Report</h3>
+        <p>Select the damage type, pin the exact GPS spot on the map, upload a photo, and download your official PDF receipt.</p>
+    </div>
+    <div class="card step-card">
+        <span class="step-num">2</span>
+        <h3>Central Routing</h3>
+        <p>The Super Administrator routes each ticket to GBA, BWSSB, NHAI, or BBMP with severity-based SLA deadlines.</p>
+    </div>
+    <div class="card step-card">
+        <span class="step-num">3</span>
+        <h3>Verified Repair</h3>
+        <p>Authorities upload after-repair photo proof. Track live progress anytime using your Ticket ID or the Public Map.</p>
     </div>
 </section>
 
@@ -80,4 +133,3 @@
     </div>
 </section>
 {% endblock %}
-

@@ -920,3 +920,71 @@ canvas {
         padding: 16px;
     }
 }
+
+
+/* === Landing Hero Split & 3-Step Workflow === */
+.hero-split {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 24px;
+    align-items: center;
+}
+
+.hero-lead {
+    font-size: 0.98rem;
+    color: #334155;
+    margin-bottom: 16px;
+}
+
+.hero-cta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.hero-visual {
+    display: flex;
+    justify-content: center;
+}
+
+.hero-svg {
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(15, 41, 66, 0.16);
+}
+
+.steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.step-card {
+    margin-bottom: 0;
+    position: relative;
+    padding-top: 20px;
+}
+
+.step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--navy);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+}
+
+@media (max-width: 900px) {
+    .hero-split,
+    .steps-grid {
+        grid-template-columns: 1fr;
+    }
+}
