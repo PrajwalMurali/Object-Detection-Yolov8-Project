@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Authority Logins{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Control Room</p>
+        <h2>Authority Officer Logins</h2>
+        <p>One official login per authority (GBA, BWSSB, NHAI). Officials cannot self-register.</p>
+    </div>
+</section>
+
+<section class="dashboard-grid">
+    <div class="card">
+        <h3>Existing Authority Logins</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Authority</th>
+                        <th>Username</th>
+                        <th>Email</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in officers %}
+                    <tr>
+                        <td><strong>{{ o.authority.code }}</strong> &mdash; {{ o.authority.name }}</td>
+                        <td>{{ o.user.username }}</td>
+                        <td>{{ o.user.email|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3">No officer accounts created yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Create Authority Login</h3>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% for field in form %}
+            <div style="margin-bottom:12px;">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="button">Create Officer Login</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
+

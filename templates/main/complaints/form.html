@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if is_edit %}Edit Complaint{% else %}Raise Complaint{% endif %}{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Citizen Reporting</p>
+        <h2>{% if is_edit %}Edit Complaint {{ complaint.ticket_id }}{% else %}Raise a Road Damage Complaint{% endif %}</h2>
+        <p>Select the damage type, pin the exact spot on the map (or use GPS), and upload a clear photo.</p>
+    </div>
+</section>
+
+<section class="card">
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="error-message">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        {{ form.latitude }}
+        {{ form.longitude }}
+
+        <div class="form-grid">
+            <div>
+                <label for="{{ form.reporter_name.id_for_label }}">{{ form.reporter_name.label }}</label>
+                {{ form.reporter_name }}
+                {% for err in form.reporter_name.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.reporter_phone.id_for_label }}">{{ form.reporter_phone.label }}</label>
+                {{ form.reporter_phone }}
+                {% for err in form.reporter_phone.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+                {{ form.category }}
+                <div style="margin-top:8px;">
+                    {{ form.custom_category }}
+                </div>
+                {% for err in form.category.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.road_type.id_for_label }}">{{ form.road_type.label }}</label>
+                {{ form.road_type }}
+                {% for err in form.road_type.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+        </div>
+
+        <div id="authority-suggestion" class="suggestion-banner">
+            Select a damage category and road type to see the suggested authority.
+        </div>
+
+        <div class="form-grid">
+            <div>
+                <label for="{{ form.road_name.id_for_label }}">{{ form.road_name.label }}</label>
+                {{ form.road_name }}
+                {% for err in form.road_name.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.ward.id_for_label }}">{{ form.ward.label }}</label>
+                {{ form.ward }}
+                <div style="margin-top:8px;">
+                    {{ form.custom_ward }}
+                </div>
+                {% for err in form.ward.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.landmark.id_for_label }}">{{ form.landmark.label }}</label>
+                {{ form.landmark }}
+                {% for err in form.landmark.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div>
+                <label for="{{ form.severity.id_for_label }}">{{ form.severity.label }}</label>
+                {{ form.severity }}
+                {% for err in form.severity.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="full-width">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                    <label style="margin:0;">Pin Location on Map (Bengaluru)</label>
+                    <button type="button" id="gps-btn" class="button btn-sm btn-outline">Use My GPS Location</button>
+                </div>
+                <div id="picker-map" class="map-box"></div>
+                <small id="coord-readout" style="display:block; margin-top:6px; color:var(--muted);">
+                    Click anywhere on the map or drag the marker to set coordinates.
+                </small>
+                {% for err in form.latitude.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+                {% for err in form.longitude.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="full-width">
+                <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                {{ form.description }}
+                {% for err in form.description.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="full-width">
+                <label for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>
+                {{ form.photo }}
+                {% if complaint and complaint.photo %}
+                    <small>Current photo: <a href="{{ complaint.photo.url }}" target="_blank">View</a></small>
+                {% endif %}
+                {% for err in form.photo.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
+            <button type="submit" class="button">{% if is_edit %}Save Changes{% else %}Submit Complaint{% endif %}</button>
+            <a href="{% url 'dashboard' %}" class="button btn-outline">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const latInput = document.getElementById("id_latitude");
+    const lngInput = document.getElementById("id_longitude");
+    const readout = document.getElementById("coord-readout");
+    const initialLat = parseFloat(latInput.value) || 12.9716;
+    const initialLng = parseFloat(lngInput.value) || 77.5946;
+
+    const map = L.map("picker-map").setView([initialLat, initialLng], 13);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
+        maxZoom: 19
+    }).addTo(map);
+
+    const marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
+
+    const setCoords = (lat, lng) => {
+        const la = Number(lat).toFixed(6);
+        const lo = Number(lng).toFixed(6);
+        latInput.value = la;
+        lngInput.value = lo;
+        marker.setLatLng([la, lo]);
+        readout.textContent = `Pinned coordinates: ${la}, ${lo}`;
+    };
+
+    if (latInput.value && lngInput.value) {
+        setCoords(initialLat, initialLng);
+    } else {
+        setCoords(initialLat, initialLng);
+    }
+
+    map.on("click", (e) => setCoords(e.latlng.lat, e.latlng.lng));
+    marker.on("dragend", (e) => {
+        const pos = e.target.getLatLng();
+        setCoords(pos.lat, pos.lng);
+    });
+
+    const gpsBtn = document.getElementById("gps-btn");
+    if (gpsBtn) {
+        gpsBtn.addEventListener("click", () => {
+            if (!navigator.geolocation) {
+                alert("Geolocation is not supported by your browser.");
+                return;
+            }
+            gpsBtn.disabled = true;
+            gpsBtn.textContent = "Locating...";
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    setCoords(pos.coords.latitude, pos.coords.longitude);
+                    map.setView([pos.coords.latitude, pos.coords.longitude], 16);
+                    gpsBtn.disabled = false;
+                    gpsBtn.textContent = "Use My GPS Location";
+                },
+                () => {
+                    alert("Could not get your GPS location. Please pin manually on the map.");
+                    gpsBtn.disabled = false;
+                    gpsBtn.textContent = "Use My GPS Location";
+                }
+            );
+        });
+    }
+});
+</script>
+{% endblock %}
+

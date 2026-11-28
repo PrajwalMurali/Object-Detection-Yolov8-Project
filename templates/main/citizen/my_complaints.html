@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block title %}My Complaints{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Citizen Grievance Portal</p>
+        <h2>My Reported Complaints</h2>
+        <p>You can view and manage only the complaints you have submitted. Use Track Ticket to check any Ticket ID status.</p>
+    </div>
+    <a href="{% url 'complaint_create' %}" class="button">+ Raise New Complaint</a>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-box">
+        <h3>My Total</h3>
+        <p>{{ counts.total }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Open / Active</h3>
+        <p>{{ counts.open }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Resolved / Closed</h3>
+        <p>{{ counts.resolved }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Quick Track</h3>
+        <form method="get" action="{% url 'track_ticket' %}" class="mini-track-form">
+            <input type="text" name="ticket" placeholder="RD-2026-00001" class="input" required>
+            <button type="submit" class="button btn-sm">Go</button>
+        </form>
+    </div>
+</section>
+
+<section class="card">
+    <h3>My Complaint History</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket ID</th>
+                    <th>Damage &amp; Road</th>
+                    <th>Ward</th>
+                    <th>Severity</th>
+                    <th>Assigned Authority</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in complaints %}
+                <tr>
+                    <td><strong>{{ c.ticket_id }}</strong></td>
+                    <td>{{ c.category.name }}<br><small>{{ c.road_name }} ({{ c.road_type }})</small></td>
+                    <td>{{ c.ward.name }}</td>
+                    <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
+                    <td>{{ c.assigned_authority.code|default:"Pending Routing" }}</td>
+                    <td>
+                        <span class="status-badge status-{{ c.status_slug }}-badge">{{ c.status }}</span>
+                        {% if c.is_overdue %}<span class="overdue-badge">Overdue</span>{% endif %}
+                    </td>
+                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <a href="{% url 'complaint_detail' c.pk %}" class="button btn-sm">View</a>
+                        <a href="{% url 'complaint_pdf' c.pk %}"
+                           class="button btn-sm btn-outline"
+                           onclick="return confirm('Download PDF for {{ c.ticket_id }}?');">PDF</a>
+                        {% if c.status == 'Submitted' %}
+                            <a href="{% url 'complaint_edit' c.pk %}" class="button btn-sm btn-outline">Edit</a>
+                            <a href="{% url 'complaint_delete' c.pk %}" class="button btn-sm btn-danger">Delete</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7">You haven't raised any complaints yet. <a href="{% url 'complaint_create' %}" class="text-link">Raise your first complaint</a>.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

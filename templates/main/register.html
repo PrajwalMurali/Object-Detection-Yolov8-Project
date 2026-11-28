@@ -1,35 +1,47 @@
 {% extends 'base.html' %}
 
-{% block title %}Register{% endblock %}
+{% block title %}Citizen Registration{% endblock %}
 
 {% block content %}
-<section class="card">
-    <h2>Create Account</h2>
-    {% if error %}
-        <p style="color: #b91c1c; font-weight: 600;">{{ error }}</p>
-    {% endif %}
-
-    <form method="post">
-        {% csrf_token %}
-        <div class="form-grid">
-            <div>
-                <label for="username">Username</label><br>
-                <input type="text" id="username" name="username" required>
-            </div>
-            <div>
-                <label for="email">Email</label><br>
-                <input type="email" id="email" name="email" required>
-            </div>
-            <div>
-                <label for="password1">Password</label><br>
-                <input type="password" id="password1" name="password1" required>
-            </div>
-            <div>
-                <label for="password2">Confirm Password</label><br>
-                <input type="password" id="password2" name="password2" required>
-            </div>
+<section class="card auth-shell">
+    <div class="auth-visual">
+        <span class="eyebrow">Instant Citizen Access</span>
+        <h2>Create your citizen account.</h2>
+        <p>No waiting for approval &mdash; register once and start reporting potholes, waterlogging, or highway issues right away.</p>
+        <div class="auth-note">
+            <strong>Already registered?</strong>
+            <a href="{% url 'login' %}" class="button secondary">Login</a>
         </div>
-        <button type="submit" class="button">Register</button>
-    </form>
+    </div>
+
+    <div class="auth-form-panel">
+        <div class="auth-header">
+            <span class="eyebrow">New account</span>
+            <h3>Citizen Registration</h3>
+        </div>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="error-message">{{ form.non_field_errors }}</div>
+            {% endif %}
+            <div class="form-grid">
+                {% for field in form %}
+                <div class="{% if field.name == 'username' or field.name == 'email' %}full-width{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small style="color:var(--muted);">{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}
+                        <div class="field-error">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </div>
+            <div class="auth-actions">
+                <button type="submit" class="button">Create Account</button>
+                <a href="{% url 'login' %}" class="text-link">Back to Login</a>
+            </div>
+        </form>
+    </div>
 </section>
 {% endblock %}

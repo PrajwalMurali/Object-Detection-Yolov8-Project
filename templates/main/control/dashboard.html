@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+
+{% block title %}Super Admin Control Room{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Super Administrator</p>
+        <h2>Central Control Room</h2>
+        <p>Review newly submitted citizen complaints, assign them to GBA, BWSSB, or NHAI, and monitor overdue SLAs.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{% url 'control_complaints' %}" class="button">All Complaints</a>
+        <a href="{% url 'analytics' %}" class="button btn-outline">Analytics</a>
+    </div>
+</section>
+
+<section class="stats-grid">
+    {% for s in stats %}
+    <div class="stat-box">
+        <h3>{{ s.label }}</h3>
+        <p>{{ s.value }}</p>
+    </div>
+    {% endfor %}
+</section>
+
+<section class="card">
+    <h3>New Inbox (Awaiting Assignment)</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Citizen</th>
+                    <th>Damage &amp; Road</th>
+                    <th>Ward</th>
+                    <th>Severity</th>
+                    <th>Suggested</th>
+                    <th>Quick Assign</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in inbox %}
+                <tr>
+                    <td><a href="{% url 'complaint_detail' c.pk %}" class="text-link"><strong>{{ c.ticket_id }}</strong></a></td>
+                    <td>{{ c.citizen.username }}</td>
+                    <td>{{ c.category.name }}<br><small>{{ c.road_name }} ({{ c.road_type }})</small></td>
+                    <td>{{ c.ward.name }}</td>
+                    <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
+                    <td><strong>{{ c.suggested_authority.code|default:"Manual" }}</strong></td>
+                    <td>
+                        <form method="post" action="{% url 'complaint_assign' c.pk %}" style="display:flex; gap:6px; align-items:center;">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="control">
+                            <input type="hidden" name="severity" value="{{ c.severity }}">
+                            <select name="assigned_authority" class="input" style="min-width:110px; padding:6px;">
+                                {% for a in authorities %}
+                                    <option value="{{ a.pk }}" {% if c.suggested_authority_id == a.pk %}selected{% endif %}>{{ a.code }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="button btn-sm">Assign</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7">No unassigned complaints in the inbox.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="card">
+    <h3>Authority Workload</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Authority</th>
+                    <th>Active</th>
+                    <th>Overdue</th>
+                    <th>Resolved / Closed</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in authority_load %}
+                <tr>
+                    <td><strong>{{ a.code }}</strong> &mdash; {{ a.name }}</td>
+                    <td>{{ a.active }}</td>
+                    <td>{% if a.overdue %}<span class="overdue-badge">{{ a.overdue }} overdue</span>{% else %}0{% endif %}</td>
+                    <td>{{ a.done }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="dashboard-grid">
+    <div class="card">
+        <h3>Returned by Authorities</h3>
+        <ul class="report-list">
+            {% for c in returned %}
+            <li>
+                <div class="report-item-head">
+                    <a href="{% url 'complaint_detail' c.pk %}" class="text-link"><strong>{{ c.ticket_id }}</strong></a>
+                    <span class="status-badge status-returned-badge">Returned</span>
+                </div>
+                <p>{{ c.category.name }} &middot; {{ c.road_name }} ({{ c.ward.name }})</p>
+            </li>
+            {% empty %}
+            <li><p>No returned complaints.</p></li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="card">
+        <h3>Verification Queue (Resolved)</h3>
+        <ul class="report-list">
+            {% for c in verification %}
+            <li>
+                <div class="report-item-head">
+                    <a href="{% url 'complaint_detail' c.pk %}" class="text-link"><strong>{{ c.ticket_id }}</strong></a>
+                    <span class="status-badge status-resolved-badge">{{ c.assigned_authority.code }}</span>
+                </div>
+                <p>{{ c.category.name }} &middot; {{ c.road_name }}</p>
+            </li>
+            {% empty %}
+            <li><p>No resolved complaints awaiting verification.</p></li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+
+<section class="card">
+    <h3>Overdue Complaints</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Authority</th>
+                    <th>Road</th>
+                    <th>Severity</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in overdue %}
+                <tr>
+                    <td><a href="{% url 'complaint_detail' c.pk %}" class="text-link">{{ c.ticket_id }}</a></td>
+                    <td>{{ c.assigned_authority.code|default:"Unassigned" }}</td>
+                    <td>{{ c.road_name }} ({{ c.ward.name }})</td>
+                    <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
+                    <td>{{ c.due_at|date:"d M Y, H:i" }}</td>
+                    <td><span class="status-badge status-{{ c.status_slug }}-badge">{{ c.status }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6">No overdue complaints.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

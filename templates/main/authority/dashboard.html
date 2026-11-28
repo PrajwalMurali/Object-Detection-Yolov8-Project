@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ authority.code }} Queue{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">{{ authority.code }} Officer Portal</p>
+        <h2>{{ authority.name }}</h2>
+        <p>Manage complaints assigned specifically to {{ authority.code }}. Upload an after-repair photo to resolve.</p>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-box">
+        <h3>Active Queue</h3>
+        <p>{{ stats.active }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Overdue</h3>
+        <p>{{ stats.overdue }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Resolved</h3>
+        <p>{{ stats.resolved }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Avg Citizen Rating</h3>
+        <p>{% if stats.rating %}{{ stats.rating|floatformat:1 }} / 5{% else %}&mdash;{% endif %}</p>
+    </div>
+</section>
+
+<section class="card">
+    <div class="tabs">
+        {% for t in tabs %}
+            <a href="?tab={{ t.key }}" class="tab-link {% if t.key == active_tab %}active{% endif %}">
+                {{ t.label }} <span class="tab-count">{{ t.count }}</span>
+            </a>
+        {% endfor %}
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Damage &amp; Road</th>
+                    <th>Ward</th>
+                    <th>Severity</th>
+                    <th>Due By</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in complaints %}
+                <tr>
+                    <td><strong>{{ c.ticket_id }}</strong></td>
+                    <td>{{ c.category.name }}<br><small>{{ c.road_name }}</small></td>
+                    <td>{{ c.ward.name }}</td>
+                    <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
+                    <td>
+                        {{ c.due_at|date:"d M Y, H:i" }}
+                        {% if c.is_overdue %}<br><span class="overdue-badge">Overdue</span>{% endif %}
+                    </td>
+                    <td><span class="status-badge status-{{ c.status_slug }}-badge">{{ c.status }}</span></td>
+                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <a href="{% url 'complaint_detail' c.pk %}" class="button btn-sm">Handle</a>
+                        <a href="{% url 'complaint_pdf' c.pk %}"
+                           class="button btn-sm btn-outline"
+                           onclick="return confirm('Download PDF for {{ c.ticket_id }}?');">PDF</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7">No complaints in this tab.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+

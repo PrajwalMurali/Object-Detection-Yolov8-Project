@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete {{ complaint.ticket_id }}{% endblock %}
+
+{% block content %}
+<section class="card">
+    <p class="eyebrow">Confirm Deletion</p>
+    <h2>Delete Complaint {{ complaint.ticket_id }}?</h2>
+    <p>Are you sure you want to delete <strong>{{ complaint.category.name }}</strong> on <strong>{{ complaint.road_name }}</strong>? This action cannot be undone.</p>
+    <form method="post" style="display:flex; gap:12px; margin-top:16px;">
+        {% csrf_token %}
+        <button type="submit" class="button btn-danger">Yes, Delete</button>
+        <a href="{% url 'complaint_detail' complaint.pk %}" class="button btn-outline">Cancel</a>
+    </form>
+</section>
+{% endblock %}
+

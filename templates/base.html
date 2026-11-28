@@ -4,22 +4,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f172a">
-    <title>{% block title %}Lab Project{% endblock %}</title>
+    <meta name="theme-color" content="#0f2942">
+    <title>{% block title %}Road Damage Portal{% endblock %} | Civic Infrastructure Portal</title>
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    {% block extra_head %}{% endblock %}
     <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
+    <div class="gov-stripe" aria-hidden="true"></div>
+
     <header class="site-header {% if '/login/' in request.path or '/register/' in request.path %}auth-header{% endif %}">
         <div class="container header-inner">
-            <h1>Road Damage Report Analytics System</h1>
-            {% if not '/login/' in request.path and not '/register/' in request.path %}
-                <p>Citizen reporting and infrastructure monitoring</p>
-            {% endif %}
+            <div class="brand-row">
+                <div class="brand-emblem" aria-hidden="true">RD</div>
+                <div>
+                    <h1>Road Damage Complaint &amp; Analytics Portal</h1>
+                    {% if not '/login/' in request.path and not '/register/' in request.path %}
+                        <p>Unified Civic Grievance Portal &middot; GBA &middot; BWSSB &middot; NHAI</p>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </header>
 
-    {% if request.user.is_authenticated %}
     <nav class="site-nav" aria-label="Primary navigation">
         <div class="container nav-inner">
             <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Toggle navigation">
@@ -28,24 +35,65 @@
                 <span></span>
             </button>
             <ul id="primary-nav" class="site-nav__list">
-                <li><a href="{% url 'home' %}" class="{% if request.path == '/' %}active{% endif %}">Home</a></li>
-                <li><a href="{% url 'analytics' %}" class="{% if '/analytics/' in request.path %}active{% endif %}">City Insights</a></li>
-                <li><a href="{% url 'report' %}" class="{% if '/report/' in request.path %}active{% endif %}">Maintenance Board</a></li>
-                {% if request.user.is_staff %}
-                    <li><a href="{% url 'complaint_list' %}" class="{% if '/complaints/' in request.path %}active{% endif %}">Complaints</a></li>
-                    <li><a href="{% url 'admin_dashboard' %}" class="{% if '/admin-dashboard/' in request.path %}active{% endif %}">Admin</a></li>
-                {% elif request.user.is_authenticated %}
-                    <li><a href="{% url 'complaint_create' %}">Submit Complaint</a></li>
+                <li><a href="{% url 'landing' %}" class="{% if request.path == '/' %}active{% endif %}">Home</a></li>
+                <li><a href="{% url 'public_map' %}" class="{% if '/map/' in request.path %}active{% endif %}">Live Map</a></li>
+                <li><a href="{% url 'track_ticket' %}" class="{% if '/track/' in request.path %}active{% endif %}">Track Ticket</a></li>
+
+                {% if request.user.is_authenticated %}
+                    {% if role == 'citizen' %}
+                        <li><a href="{% url 'my_complaints' %}" class="{% if '/my-complaints/' in request.path %}active{% endif %}">My Complaints</a></li>
+                        <li><a href="{% url 'complaint_create' %}" class="{% if '/complaints/new/' in request.path %}active{% endif %}">Raise Complaint</a></li>
+                    {% elif role == 'super_admin' %}
+                        <li><a href="{% url 'control_dashboard' %}" class="{% if request.path == '/control/' %}active{% endif %}">Control Room</a></li>
+                        <li><a href="{% url 'control_complaints' %}" class="{% if '/control/complaints/' in request.path %}active{% endif %}">All Complaints</a></li>
+                        <li><a href="{% url 'officer_accounts' %}" class="{% if '/control/officers/' in request.path %}active{% endif %}">Officers</a></li>
+                        <li><a href="{% url 'master_list' 'authorities' %}" class="{% if '/control/master/' in request.path %}active{% endif %}">Master Data</a></li>
+                        <li><a href="{% url 'analytics' %}" class="{% if '/analytics/' in request.path %}active{% endif %}">Analytics</a></li>
+                    {% elif role == 'officer' %}
+                        <li><a href="{% url 'authority_dashboard' %}" class="{% if '/authority/' in request.path %}active{% endif %}">{{ user_authority.code }} Queue</a></li>
+                        <li><a href="{% url 'analytics' %}" class="{% if '/analytics/' in request.path %}active{% endif %}">Analytics</a></li>
+                    {% endif %}
+                {% else %}
+                    <li class="nav-right-group"><a href="{% url 'login' %}" class="{% if '/login/' in request.path %}active{% endif %}">Login</a></li>
+                    <li><a href="{% url 'register' %}" class="{% if '/register/' in request.path %}active{% endif %}">Register</a></li>
                 {% endif %}
-                <li><a href="{% url 'logout' %}">Logout</a></li>
             </ul>
+
+            {% if request.user.is_authenticated %}
+            <div class="nav-account">
+                <span class="role-pill role-{{ role }}">
+                    {{ request.user.username }}{% if user_authority %} &middot; {{ user_authority.code }}{% endif %}
+                </span>
+                <form method="post" action="{% url 'logout' %}" class="nav-logout-form">
+                    {% csrf_token %}
+                    <button type="submit" class="nav-logout-btn">Logout</button>
+                </form>
+            </div>
+            {% endif %}
         </div>
     </nav>
-    {% endif %}
 
-    <main class="container">
-        {% block content %}
-        {% endblock %}
+    <main class="container main-content">
+        {% if messages %}
+            <div class="flash-stack" role="status" aria-live="polite">
+                {% for message in messages %}
+                    <div class="flash flash-{{ message.tags|default:'info' }}">
+                        <span>{{ message }}</span>
+                        <button type="button" class="flash-close" aria-label="Dismiss">&times;</button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
     </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>Civic Road Damage Complaint &amp; Analytics Portal &middot; GBA &middot; BWSSB &middot; NHAI</p>
+        </div>
+    </footer>
+
+    {% block extra_scripts %}{% endblock %}
 </body>
 </html>

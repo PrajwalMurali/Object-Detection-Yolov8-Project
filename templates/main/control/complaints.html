@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}All Complaints{% endblock %}
+
+{% block content %}
+<section class="card page-header">
+    <div>
+        <p class="eyebrow">Control Room</p>
+        <h2>All Complaints</h2>
+    </div>
+    <a href="{% url 'control_dashboard' %}" class="button btn-outline">Back to Control Room</a>
+</section>
+
+<section class="card">
+    <form method="get" class="filter-grid">
+        {% for field in filter_form %}
+        <div>
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+        </div>
+        {% endfor %}
+        <div style="display:flex; gap:8px;">
+            <button type="submit" class="button btn-sm">Filter</button>
+            <a href="{% url 'control_complaints' %}" class="button btn-sm btn-outline">Reset</a>
+        </div>
+    </form>
+</section>
+
+<section class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Category &amp; Road</th>
+                    <th>Ward</th>
+                    <th>Authority</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Supports</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in page %}
+                <tr>
+                    <td><strong>{{ c.ticket_id }}</strong></td>
+                    <td>{{ c.category.name }}<br><small>{{ c.road_name }}</small></td>
+                    <td>{{ c.ward.name }}</td>
+                    <td>{{ c.assigned_authority.code|default:"Unassigned" }}</td>
+                    <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
+                    <td>
+                        <span class="status-badge status-{{ c.status_slug }}-badge">{{ c.status }}</span>
+                        {% if c.is_overdue %}<span class="overdue-badge">Overdue</span>{% endif %}
+                    </td>
+                    <td>{{ c.support_count }}</td>
+                    <td>
+                        <a href="{% url 'complaint_detail' c.pk %}" class="button btn-sm">Open</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8">No complaints match your filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page.paginator.num_pages > 1 %}
+    <div class="pagination">
+        {% if page.has_previous %}
+            <a class="button btn-sm btn-outline" href="?page={{ page.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Previous</a>
+        {% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+            <a class="button btn-sm btn-outline" href="?page={{ page.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if instance %}Edit{% else %}Add{% endif %} {{ cfg.title }}{% endblock %}
+
+{% block content %}
+<section class="card">
+    <p class="eyebrow">Master Data</p>
+    <h2>{% if instance %}Edit{% else %}Add{% endif %} {{ cfg.title }}</h2>
+    <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="form-grid">
+            {% for field in form %}
+            <div class="{% if field.name == 'description' %}full-width{% endif %}">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for err in field.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+        <div style="margin-top:16px; display:flex; gap:10px;">
+            <button type="submit" class="button">Save</button>
+            <a href="{% url 'master_list' kind %}" class="button btn-outline">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
+

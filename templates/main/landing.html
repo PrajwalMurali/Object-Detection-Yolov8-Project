@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<section class="card hero page-header">
+    <div>
+        <p class="eyebrow">Bengaluru Civic Infrastructure</p>
+        <h2>Report road damage. Track every repair.</h2>
+        <p>
+            Submit potholes, waterlogging, or highway damage with a map pin and photo.
+            The central control room routes each issue to <strong>GBA</strong>, <strong>BWSSB</strong>, or <strong>NHAI</strong>.
+        </p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+            {% if request.user.is_authenticated %}
+                <a href="{% url 'dashboard' %}" class="button">Go to My Dashboard</a>
+                {% if role == 'citizen' %}
+                    <a href="{% url 'complaint_create' %}" class="button btn-outline">Raise a Complaint</a>
+                {% endif %}
+            {% else %}
+                <a href="{% url 'register' %}" class="button">Register as Citizen</a>
+                <a href="{% url 'login' %}" class="button btn-outline">Login</a>
+            {% endif %}
+            <a href="{% url 'public_map' %}" class="button btn-outline">View Live Map</a>
+        </div>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-box">
+        <h3>Total Reports</h3>
+        <p>{{ stats.total }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Open Issues</h3>
+        <p>{{ stats.open }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Resolved / Closed</h3>
+        <p>{{ stats.resolved }}</p>
+    </div>
+    <div class="stat-box">
+        <h3>Authorities</h3>
+        <p>{{ stats.authorities }}</p>
+    </div>
+</section>
+
+<section class="dashboard-grid">
+    <div class="card">
+        <h3>Responsible Authorities</h3>
+        <ul class="report-list">
+            {% for auth in authorities %}
+            <li>
+                <div class="report-item-head">
+                    <strong>{{ auth.code }} &mdash; {{ auth.name }}</strong>
+                    <span class="status-badge status-assigned-badge">{{ auth.resolved }}/{{ auth.handled }} resolved</span>
+                </div>
+                <p>{{ auth.description }}</p>
+                {% if auth.helpline %}<small>Helpline: {{ auth.helpline }}</small>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="card">
+        <h3>Recently Resolved Repairs</h3>
+        <ul class="report-list">
+            {% for item in recent_resolved %}
+            <li>
+                <div class="report-item-head">
+                    <strong>{{ item.ticket_id }} &middot; {{ item.road_name }}</strong>
+                    <span class="status-badge status-{{ item.status_slug }}-badge">{{ item.status }}</span>
+                </div>
+                <p>{{ item.category.name }} &middot; {{ item.ward.name }} &middot; Handled by <strong>{{ item.assigned_authority.code|default:"—" }}</strong></p>
+            </li>
+            {% empty %}
+            <li><p>No resolved repairs recorded yet.</p></li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endblock %}
+
