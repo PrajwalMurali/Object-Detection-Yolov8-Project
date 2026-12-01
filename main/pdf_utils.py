@@ -126,20 +126,59 @@ def build_complaint_pdf(complaint):
     elements.append(Paragraph("Complaint Description", section_style))
     elements.append(Paragraph(complaint.description.replace("\n", "<br/>"), body_style))
 
-    # Evidence Photos
-    before_img = _embed_image(complaint.photo)
-    after_img = _embed_image(complaint.resolution_photo)
-    if before_img or after_img:
+    # AI Road Inspection Summary
+    if getattr(complaint, "is_analyzed", False):
+        elements.append(Paragraph("AI Road Inspection Summary", section_style))
+        conf_pct = f"{int(round((complaint.ai_confidence or 0) * 100))}%"
+        sev_score_str = (
+            f"{complaint.severity_score:.1f}/100 ({complaint.severity_label or complaint.severity})"
+            if complaint.severity_score is not None else complaint.severity
+        )
+        ai_rows = [
+            ["AI Detected Type", complaint.detected_damage_type or complaint.category.name,
+             "AI Severity Score", sev_score_str],
+            ["Model Confidence", conf_pct,
+             "Detected Regions", f"{len(complaint.detections_json or [])} anomaly region(s)"],
+            ["Likely Cause", complaint.detected_cause or "N/A",
+             "Model Version", complaint.model_version or "opencv-precision-v3.0"],
+        ]
+        styled_ai_rows = [
+            [Paragraph(f"<b>{r[0]}</b>", small_style), Paragraph(str(r[1]), body_style),
+             Paragraph(f"<b>{r[2]}</b>", small_style), Paragraph(str(r[3]), body_style)]
+            for r in ai_rows
+        ]
+        ai_table = Table(styled_ai_rows, colWidths=[34 * mm, 55 * mm, 34 * mm, 55 * mm])
+        ai_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.5, border_col),
+            ("BACKGROUND", (0, 0), (0, -1), light_bg),
+            ("BACKGROUND", (2, 0), (2, -1), light_bg),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        elements.append(ai_table)
+
+    # Evidence Photos (including AI Detection Overlay)
+    ai_img = _embed_image(getattr(complaint, "ai_annotated_photo", None), max_w=55 * mm, max_h=48 * mm)
+    before_img = _embed_image(complaint.photo, max_w=55 * mm, max_h=48 * mm)
+    after_img = _embed_image(complaint.resolution_photo, max_w=55 * mm, max_h=48 * mm)
+    if ai_img or before_img or after_img:
         elements.append(Paragraph("Photographic Evidence", section_style))
         photo_cells = []
         photo_labels = []
         if before_img:
             photo_labels.append(Paragraph("<b>Before (Citizen Upload)</b>", small_style))
             photo_cells.append(before_img)
+        if ai_img:
+            photo_labels.append(Paragraph("<b>AI Detection Proof</b>", small_style))
+            photo_cells.append(ai_img)
         if after_img:
-            photo_labels.append(Paragraph("<b>After (Authority Repair Proof)</b>", small_style))
+            photo_labels.append(Paragraph("<b>After (Authority Repair)</b>", small_style))
             photo_cells.append(after_img)
-        photo_table = Table([photo_labels, photo_cells], colWidths=[88 * mm] * len(photo_cells))
+        col_w = (176 * mm) / len(photo_cells)
+        photo_table = Table([photo_labels, photo_cells], colWidths=[col_w] * len(photo_cells))
         photo_table.setStyle(TableStyle([
             ("BOX", (0, 0), (-1, -1), 0.5, border_col),
             ("INNERGRID", (0, 0), (-1, -1), 0.5, border_col),

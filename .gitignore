@@ -13,3 +13,7 @@ venv/
 media/
 staticfiles/
 *.log
+yolo_dataset/
+runs/
+.ultralytics/
+yolov8s.pt

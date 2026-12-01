@@ -10,9 +10,11 @@
 {% block content %}
 <section class="card page-header">
     <div>
-        <p class="eyebrow">Citizen Reporting</p>
-        <h2>{% if is_edit %}Edit Complaint {{ complaint.ticket_id }}{% else %}Raise a Road Damage Complaint{% endif %}</h2>
-        <p>Select the damage type, pin the exact spot on the map (or use GPS), and upload a clear photo.</p>
+        <p class="eyebrow">AI Road Inspection &amp; Auto-Dispatch</p>
+        <h2>{% if is_edit %}Edit Complaint {{ complaint.ticket_id }}{% else %}Raise a Road Damage Complaint{% endif %}
+        </h2>
+        <p>Enter your name, phone number, and upload a clear photo. Your address is tracked automatically via GPS, and
+            our AI detects the damage type, severity, and assigns the right authority.</p>
     </div>
 </section>
 
@@ -20,11 +22,20 @@
     <form method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}
-            <div class="error-message">{{ form.non_field_errors }}</div>
+        <div class="error-message">{{ form.non_field_errors }}</div>
         {% endif %}
 
         {{ form.latitude }}
         {{ form.longitude }}
+        <div style="display:none;">
+            {{ form.category }}
+            {{ form.custom_category }}
+            {{ form.road_name }}
+            {{ form.ward }}
+            {{ form.custom_ward }}
+            {{ form.landmark }}
+            {{ form.description }}
+        </div>
 
         <div class="form-grid">
             <div>
@@ -38,77 +49,40 @@
                 {% for err in form.reporter_phone.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
             </div>
             <div>
-                <label for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
-                {{ form.category }}
-                <div style="margin-top:8px;">
-                    {{ form.custom_category }}
-                </div>
-                {% for err in form.category.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
-            <div>
-                <label for="{{ form.road_type.id_for_label }}">{{ form.road_type.label }}</label>
+                <label for="{{ form.road_type.id_for_label }}">Road Type (for AI Authority Routing)</label>
                 {{ form.road_type }}
                 {% for err in form.road_type.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
             </div>
-        </div>
+            <div>
+                <label for="{{ form.photo.id_for_label }}">Road Damage Photo (Required for AI Inspection)</label>
+                {{ form.photo }}
+                {% if complaint and complaint.photo %}
+                <small>Current photo: <a href="{{ complaint.photo.url }}" target="_blank">View</a></small>
+                {% endif %}
+                {% for err in form.photo.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
+            </div>
 
-        <div id="authority-suggestion" class="suggestion-banner">
-            Select a damage category and road type to see the suggested authority.
-        </div>
-
-        <div class="form-grid">
-            <div>
-                <label for="{{ form.road_name.id_for_label }}">{{ form.road_name.label }}</label>
-                {{ form.road_name }}
-                {% for err in form.road_name.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
-            <div>
-                <label for="{{ form.ward.id_for_label }}">{{ form.ward.label }}</label>
-                {{ form.ward }}
-                <div style="margin-top:8px;">
-                    {{ form.custom_ward }}
-                </div>
-                {% for err in form.ward.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
-            <div>
-                <label for="{{ form.landmark.id_for_label }}">{{ form.landmark.label }}</label>
-                {{ form.landmark }}
-                {% for err in form.landmark.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
-            <div>
-                <label for="{{ form.severity.id_for_label }}">{{ form.severity.label }}</label>
-                {{ form.severity }}
-                {% for err in form.severity.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
             <div class="full-width">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
-                    <label style="margin:0;">Pin Location on Map (Bengaluru)</label>
-                    <button type="button" id="gps-btn" class="button btn-sm btn-outline">Use My GPS Location</button>
+                <div
+                    style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+                    <label style="margin:0;">Auto-Tracked GPS Location &amp; Address</label>
+                    <button type="button" id="gps-btn" class="button btn-sm btn-outline">Refresh GPS Location</button>
+                </div>
+                <div id="gps-address-readout" class="suggestion-banner" style="margin-bottom:10px;">
+                    Tracking your GPS location and address automatically...
                 </div>
                 <div id="picker-map" class="map-box"></div>
                 <small id="coord-readout" style="display:block; margin-top:6px; color:var(--muted);">
-                    Click anywhere on the map or drag the marker to set coordinates.
+                    Waiting for GPS coordinates (or click/drag on the map to adjust).
                 </small>
                 {% for err in form.latitude.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
                 {% for err in form.longitude.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
             </div>
-            <div class="full-width">
-                <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
-                {{ form.description }}
-                {% for err in form.description.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
-            <div class="full-width">
-                <label for="{{ form.photo.id_for_label }}">{{ form.photo.label }}</label>
-                {{ form.photo }}
-                {% if complaint and complaint.photo %}
-                    <small>Current photo: <a href="{{ complaint.photo.url }}" target="_blank">View</a></small>
-                {% endif %}
-                {% for err in form.photo.errors %}<div class="field-error">{{ err }}</div>{% endfor %}
-            </div>
         </div>
 
         <div style="margin-top:20px; display:flex; gap:12px; flex-wrap:wrap;">
-            <button type="submit" class="button">{% if is_edit %}Save Changes{% else %}Submit Complaint{% endif %}</button>
+            <button type="submit" id="submit-ai-btn" class="button">{% if is_edit %}Save Changes{% else %}Submit for AI
+                Inspection{% endif %}</button>
             <a href="{% url 'dashboard' %}" class="button btn-outline">Cancel</a>
         </div>
     </form>
@@ -117,67 +91,129 @@
 
 {% block extra_scripts %}
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-    const latInput = document.getElementById("id_latitude");
-    const lngInput = document.getElementById("id_longitude");
-    const readout = document.getElementById("coord-readout");
-    const initialLat = parseFloat(latInput.value) || 12.9716;
-    const initialLng = parseFloat(lngInput.value) || 77.5946;
+    document.addEventListener("DOMContentLoaded", () => {
+        const formEl = document.querySelector("form");
+        const submitBtn = document.getElementById("submit-ai-btn");
+        if (formEl && submitBtn) {
+            formEl.addEventListener("submit", () => {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "AI Analyzing Road Image & Auto-Assigning...";
+            });
+        }
+        const latInput = document.getElementById("id_latitude");
+        const lngInput = document.getElementById("id_longitude");
+        const roadNameInput = document.getElementById("id_road_name");
+        const roadTypeInput = document.getElementById("id_road_type");
+        const customWardInput = document.getElementById("id_custom_ward");
+        const landmarkInput = document.getElementById("id_landmark");
+        const readout = document.getElementById("coord-readout");
+        const addrReadout = document.getElementById("gps-address-readout");
 
-    const map = L.map("picker-map").setView([initialLat, initialLng], 13);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
-        maxZoom: 19
-    }).addTo(map);
+        const initialLat = parseFloat(latInput.value) || 12.9716;
+        const initialLng = parseFloat(lngInput.value) || 77.5946;
 
-    const marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
+        const map = L.map("picker-map").setView([initialLat, initialLng], 14);
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+            attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
+            maxZoom: 19
+        }).addTo(map);
 
-    const setCoords = (lat, lng) => {
-        const la = Number(lat).toFixed(6);
-        const lo = Number(lng).toFixed(6);
-        latInput.value = la;
-        lngInput.value = lo;
-        marker.setLatLng([la, lo]);
-        readout.textContent = `Pinned coordinates: ${la}, ${lo}`;
-    };
+        const marker = L.marker([initialLat, initialLng], { draggable: true }).addTo(map);
 
-    if (latInput.value && lngInput.value) {
-        setCoords(initialLat, initialLng);
-    } else {
-        setCoords(initialLat, initialLng);
-    }
+        const reverseGeocode = async (lat, lng) => {
+            if (addrReadout) {
+                addrReadout.textContent = `Resolving address for ${lat}, ${lng}...`;
+            }
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1`;
+                const res = await fetch(url, { headers: { "Accept": "application/json" } });
+                if (!res.ok) throw new Error("Geocode failed");
+                const data = await res.json();
+                const addr = data.address || {};
+                const road = addr.road || addr.pedestrian || addr.residential || addr.highway || addr.suburb || "Bengaluru Road";
+                const ward = addr.suburb || addr.neighbourhood || addr.city_district || addr.quarter || addr.town || "Bengaluru";
+                const landmark = addr.amenity || addr.shop || addr.building || addr.junction || "";
 
-    map.on("click", (e) => setCoords(e.latlng.lat, e.latlng.lng));
-    marker.on("dragend", (e) => {
-        const pos = e.target.getLatLng();
-        setCoords(pos.lat, pos.lng);
-    });
+                if (roadNameInput) roadNameInput.value = road.slice(0, 150);
+                if (customWardInput) customWardInput.value = ward.slice(0, 100);
+                if (landmarkInput) landmarkInput.value = landmark.slice(0, 200);
+                if (roadTypeInput) {
+                    const isNH = /\bNH[-\s]?\d+|National Highway/i.test(`${road} ${data.display_name || ""}`);
+                    roadTypeInput.value = isNH ? "National Highway" : "City Road";
+                }
+                if (addrReadout) {
+                    addrReadout.textContent = `Tracked Address: ${data.display_name || (road + ", " + ward)}`;
+                }
+            } catch (err) {
+                if (roadNameInput && !roadNameInput.value) {
+                    roadNameInput.value = `GPS Location (${lat}, ${lng})`;
+                }
+                if (addrReadout) {
+                    addrReadout.textContent = `GPS Coordinates Locked: ${lat}, ${lng}`;
+                }
+            }
+        };
 
-    const gpsBtn = document.getElementById("gps-btn");
-    if (gpsBtn) {
-        gpsBtn.addEventListener("click", () => {
+        const setCoords = (lat, lng, fetchAddress = true) => {
+            const la = Number(lat).toFixed(6);
+            const lo = Number(lng).toFixed(6);
+            latInput.value = la;
+            lngInput.value = lo;
+            marker.setLatLng([la, lo]);
+            readout.textContent = `GPS coordinates: ${la}, ${lo}`;
+            if (fetchAddress) {
+                reverseGeocode(la, lo);
+            }
+        };
+
+        const requestGps = (silent = false) => {
             if (!navigator.geolocation) {
-                alert("Geolocation is not supported by your browser.");
+                if (!silent) alert("Geolocation is not supported by your browser.");
+                setCoords(initialLat, initialLng, true);
                 return;
             }
-            gpsBtn.disabled = true;
-            gpsBtn.textContent = "Locating...";
+            const gpsBtn = document.getElementById("gps-btn");
+            if (gpsBtn) {
+                gpsBtn.disabled = true;
+                gpsBtn.textContent = "Locating...";
+            }
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    setCoords(pos.coords.latitude, pos.coords.longitude);
+                    setCoords(pos.coords.latitude, pos.coords.longitude, true);
                     map.setView([pos.coords.latitude, pos.coords.longitude], 16);
-                    gpsBtn.disabled = false;
-                    gpsBtn.textContent = "Use My GPS Location";
+                    if (gpsBtn) {
+                        gpsBtn.disabled = false;
+                        gpsBtn.textContent = "Refresh GPS Location";
+                    }
                 },
                 () => {
-                    alert("Could not get your GPS location. Please pin manually on the map.");
-                    gpsBtn.disabled = false;
-                    gpsBtn.textContent = "Use My GPS Location";
-                }
+                    if (!silent) alert("Could not get your GPS location. You can pin the spot on the map.");
+                    setCoords(initialLat, initialLng, true);
+                    if (gpsBtn) {
+                        gpsBtn.disabled = false;
+                        gpsBtn.textContent = "Refresh GPS Location";
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
             );
+        };
+
+        map.on("click", (e) => setCoords(e.latlng.lat, e.latlng.lng, true));
+        marker.on("dragend", (e) => {
+            const pos = e.target.getLatLng();
+            setCoords(pos.lat, pos.lng, true);
         });
-    }
-});
+
+        const gpsBtn = document.getElementById("gps-btn");
+        if (gpsBtn) {
+            gpsBtn.addEventListener("click", () => requestGps(false));
+        }
+
+        {% if not is_edit %}
+        requestGps(true);
+        {% else %}
+        setCoords(initialLat, initialLng, false);
+        {% endif %}
+    });
 </script>
 {% endblock %}
-

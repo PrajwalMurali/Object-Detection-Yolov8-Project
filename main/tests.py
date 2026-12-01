@@ -1,12 +1,17 @@
 from io import BytesIO
 
+import cv2
+import numpy as np
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from PIL import Image
+
+from main.ai_detector import analyze_road_image
 
 from main.models import (
     ROAD_CITY,
@@ -210,3 +215,146 @@ class PortalWorkflowTests(TestCase):
         self.client.login(username="asha", password="asha123")
         blocked_pdf = self.client.get(reverse("complaint_pdf", args=[garbage_c.pk]))
         self.assertEqual(blocked_pdf.status_code, 302)
+
+
+def make_synthetic_pothole_upload(name="pothole.png"):
+    """Create a 320x240 asphalt image with a large dark pothole crater."""
+    img = np.full((240, 320, 3), 155, dtype=np.uint8)
+    rng = np.random.default_rng(42)
+    noise = rng.integers(-10, 11, size=img.shape, dtype=np.int16)
+    img = np.clip(img.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+    cv2.ellipse(img, (160, 120), (85, 60), 10, 0, 360, (32, 32, 35), -1)
+    cv2.ellipse(img, (160, 120), (85, 60), 10, 0, 360, (20, 20, 22), 3)
+    ok, encoded = cv2.imencode(".png", img)
+    assert ok
+    return SimpleUploadedFile(name, encoded.tobytes(), content_type="image/png")
+
+
+def make_synthetic_crack_upload(name="crack.png"):
+    """Create a 320x240 asphalt image with multiple long branching surface cracks."""
+    img = np.full((240, 320, 3), 165, dtype=np.uint8)
+    cv2.line(img, (20, 40), (300, 190), (25, 25, 25), 2)
+    cv2.line(img, (40, 200), (290, 60), (25, 25, 25), 2)
+    cv2.line(img, (150, 20), (170, 220), (30, 30, 30), 2)
+    ok, encoded = cv2.imencode(".png", img)
+    assert ok
+    return SimpleUploadedFile(name, encoded.tobytes(), content_type="image/png")
+
+
+class RoadDamageAIAutoDispatchTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("create_default_users")
+
+    def test_opencv_detector_on_pothole_and_crack(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            tmp.write(make_synthetic_pothole_upload().read())
+            pothole_path = tmp.name
+        result = analyze_road_image(pothole_path)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.detected_damage_type, "Pothole")
+        self.assertIn(result.severity_label, ["Medium", "High"])
+        self.assertGreater(len(result.detections), 0)
+        self.assertGreater(result.severity_score, 25.0)
+
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp2:
+            tmp2.write(make_synthetic_crack_upload().read())
+            crack_path = tmp2.name
+        crack_res = analyze_road_image(crack_path)
+        self.assertIsNotNone(crack_res)
+        self.assertEqual(crack_res.detected_damage_type, "Surface Crack / Uneven Road")
+
+    def test_auto_assign_gba_nhai_bwssb_without_manual_work(self):
+        self.client.login(username="citizen", password="citizen123")
+        ward = Ward.objects.first()
+        pothole_cat = DamageCategory.objects.get(name="Pothole")
+        leak_cat = DamageCategory.objects.get(name="Water Pipeline Leak")
+
+        # 1. City Road Pothole -> auto-assigned to GBA + email notification
+        mail.outbox.clear()
+        self.client.post(reverse("complaint_create"), {
+            "reporter_name": "Ravi Kumar",
+            "reporter_phone": "9845012345",
+            "category": pothole_cat.pk,
+            "road_type": ROAD_CITY,
+            "road_name": "Auto GBA Road",
+            "ward": ward.pk,
+            "landmark": "Near Signal",
+            "latitude": "12.971600",
+            "longitude": "77.594600",
+            "severity": "Low",
+            "description": "Deep pothole detected on city road.",
+            "photo": make_synthetic_pothole_upload("gba.png"),
+        })
+        c_gba = Complaint.objects.get(road_name="Auto GBA Road")
+        self.assertTrue(c_gba.is_analyzed)
+        self.assertEqual(c_gba.detected_damage_type, "Pothole")
+        self.assertEqual(c_gba.status, Complaint.ASSIGNED)
+        self.assertEqual(c_gba.assigned_authority.code, "GBA")
+        self.assertTrue(c_gba.is_notified)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("gba-support@roadportal.local", mail.outbox[0].to)
+
+        # 2. National Highway Pothole -> auto-assigned to NHAI
+        mail.outbox.clear()
+        self.client.post(reverse("complaint_create"), {
+            "reporter_name": "Ravi Kumar",
+            "reporter_phone": "9845012345",
+            "category": pothole_cat.pk,
+            "road_type": ROAD_NH,
+            "road_name": "Auto NHAI Highway",
+            "ward": ward.pk,
+            "landmark": "Near Toll",
+            "latitude": "12.845200",
+            "longitude": "77.660200",
+            "severity": "Low",
+            "description": "Highway pothole near merge lane.",
+            "photo": make_synthetic_pothole_upload("nhai.png"),
+        })
+        c_nhai = Complaint.objects.get(road_name="Auto NHAI Highway")
+        self.assertEqual(c_nhai.status, Complaint.ASSIGNED)
+        self.assertEqual(c_nhai.assigned_authority.code, "NHAI")
+        self.assertTrue(c_nhai.is_notified)
+        self.assertIn("nhai-support@roadportal.local", mail.outbox[0].to)
+
+        # 3. City Road Water Pipeline Leak -> auto-assigned to BWSSB
+        mail.outbox.clear()
+        self.client.post(reverse("complaint_create"), {
+            "reporter_name": "Ravi Kumar",
+            "reporter_phone": "9845012345",
+            "category": leak_cat.pk,
+            "road_type": ROAD_CITY,
+            "road_name": "Auto BWSSB Pipe Road",
+            "ward": ward.pk,
+            "landmark": "Near Tank",
+            "latitude": "12.978400",
+            "longitude": "77.640800",
+            "severity": "Medium",
+            "description": "Water pipeline leaking on main road.",
+            "photo": make_synthetic_crack_upload("bwssb.png"),
+        })
+        c_bwssb = Complaint.objects.get(road_name="Auto BWSSB Pipe Road")
+        self.assertEqual(c_bwssb.status, Complaint.ASSIGNED)
+        self.assertEqual(c_bwssb.assigned_authority.code, "BWSSB")
+        self.assertTrue(c_bwssb.is_notified)
+        self.assertIn("bwssb-support@roadportal.local", mail.outbox[0].to)
+
+    def test_minimal_citizen_submission_name_phone_gps_photo_only(self):
+        self.client.login(username="citizen", password="citizen123")
+        mail.outbox.clear()
+        res = self.client.post(reverse("complaint_create"), {
+            "reporter_name": "Prajwal",
+            "reporter_phone": "9845012345",
+            "latitude": "12.935200",
+            "longitude": "77.624500",
+            "photo": make_synthetic_pothole_upload("minimal.png"),
+        })
+        c = Complaint.objects.get(reporter_name="Prajwal", road_name__startswith="GPS Location")
+        self.assertRedirects(res, reverse("complaint_detail", args=[c.pk]))
+        self.assertTrue(c.is_analyzed)
+        self.assertTrue(bool(c.ai_annotated_photo))
+        self.assertEqual(c.detected_damage_type, "Pothole")
+        self.assertEqual(c.status, Complaint.ASSIGNED)
+        self.assertEqual(c.assigned_authority.code, "GBA")
+        self.assertTrue(c.is_notified)

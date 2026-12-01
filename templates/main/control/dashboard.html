@@ -7,7 +7,8 @@
     <div>
         <p class="eyebrow">Super Administrator</p>
         <h2>Central Control Room</h2>
-        <p>Review newly submitted citizen complaints, assign them to GBA, BWSSB, or NHAI, and monitor overdue SLAs.</p>
+        <p>Monitor AI-dispatched complaints across GBA, BWSSB, and NHAI, track overdue SLAs, and verify completed
+            repairs.</p>
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
         <a href="{% url 'control_complaints' %}" class="button">All Complaints</a>
@@ -49,13 +50,14 @@
                     <td><span class="severity-badge severity-{{ c.severity|lower }}-badge">{{ c.severity }}</span></td>
                     <td><strong>{{ c.suggested_authority.code|default:"Manual" }}</strong></td>
                     <td>
-                        <form method="post" action="{% url 'complaint_assign' c.pk %}" style="display:flex; gap:6px; align-items:center;">
+                        <form method="post" action="{% url 'complaint_assign' c.pk %}"
+                            style="display:flex; gap:6px; align-items:center;">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="control">
                             <input type="hidden" name="severity" value="{{ c.severity }}">
                             <select name="assigned_authority" class="input" style="min-width:110px; padding:6px;">
                                 {% for a in authorities %}
-                                    <option value="{{ a.pk }}" {% if c.suggested_authority_id == a.pk %}selected{% endif %}>{{ a.code }}</option>
+                                <option value="{{ a.pk }}" {% if c.suggested_authority_id == a.pk %}selected{% endif %}>{{ a.code }}</option>
                                 {% endfor %}
                             </select>
                             <button type="submit" class="button btn-sm">Assign</button>
@@ -63,7 +65,9 @@
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="7">No unassigned complaints in the inbox.</td></tr>
+                <tr>
+                    <td colspan="7">No unassigned complaints in the inbox.</td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -109,7 +113,9 @@
                 <p>{{ c.category.name }} &middot; {{ c.road_name }} ({{ c.ward.name }})</p>
             </li>
             {% empty %}
-            <li><p>No returned complaints.</p></li>
+            <li>
+                <p>No returned complaints.</p>
+            </li>
             {% endfor %}
         </ul>
     </div>
@@ -126,7 +132,9 @@
                 <p>{{ c.category.name }} &middot; {{ c.road_name }}</p>
             </li>
             {% empty %}
-            <li><p>No resolved complaints awaiting verification.</p></li>
+            <li>
+                <p>No resolved complaints awaiting verification.</p>
+            </li>
             {% endfor %}
         </ul>
     </div>
@@ -157,7 +165,9 @@
                     <td><span class="status-badge status-{{ c.status_slug }}-badge">{{ c.status }}</span></td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="6">No overdue complaints.</td></tr>
+                <tr>
+                    <td colspan="6">No overdue complaints.</td>
+                </tr>
                 {% endfor %}
             </tbody>
         </table>

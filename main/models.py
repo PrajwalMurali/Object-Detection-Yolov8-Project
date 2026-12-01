@@ -51,6 +51,9 @@ class UserProfile(models.Model):
         Authority, on_delete=models.PROTECT, null=True, blank=True, related_name="officers"
     )
     phone = models.CharField(max_length=15, blank=True)
+    profile_photo = models.ImageField(upload_to="profiles/", blank=True, null=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+    address = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -167,6 +170,19 @@ class Complaint(models.Model):
     assigned_at = models.DateTimeField(null=True, blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
+
+    # AI Road Inspection & Auto-Dispatch metadata
+    ai_annotated_photo = models.ImageField(upload_to="ai_inspections/", blank=True, null=True)
+    detected_damage_type = models.CharField(max_length=100, blank=True)
+    detected_cause = models.CharField(max_length=255, blank=True)
+    severity_score = models.FloatField(null=True, blank=True)
+    severity_label = models.CharField(max_length=10, blank=True)
+    ai_confidence = models.FloatField(null=True, blank=True)
+    detections_json = models.JSONField(default=list, blank=True)
+    model_version = models.CharField(max_length=64, blank=True)
+    is_analyzed = models.BooleanField(default=False)
+    analyzed_at = models.DateTimeField(null=True, blank=True)
+    is_notified = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-created_at"]

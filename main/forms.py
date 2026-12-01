@@ -9,7 +9,7 @@ from .models import (
     Authority, Complaint, DamageCategory, Feedback, RoutingRule, UserProfile, Ward,
 )
 
-phone_validator = RegexValidator(r"^[6-9]\d{9}$", "Enter a valid 10-digit Indian mobile number.")
+phone_validator = RegexValidator(r"^\d{10}$", "Enter a valid 10-digit phone number.")
 MAX_PHOTO_MB = 5
 
 
@@ -82,6 +82,41 @@ class OfficerAccountForm(StyledFormMixin, forms.Form):
         return user
 
 
+class UserProfileForm(StyledFormMixin, forms.Form):
+    full_name = forms.CharField(
+        label="Full Name",
+        max_length=150,
+        required=True,
+        widget=forms.TextInput(attrs={"placeholder": "Enter your full name"}),
+    )
+    phone = forms.CharField(
+        label="Phone Number",
+        max_length=10,
+        required=False,
+        validators=[phone_validator],
+        widget=forms.TextInput(attrs={"placeholder": "10-digit mobile number"}),
+    )
+    date_of_birth = forms.DateField(
+        label="Date of Birth",
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}),
+    )
+    address = forms.CharField(
+        label="Address",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "House/Flat, Street, Area, Bengaluru"}),
+    )
+    profile_photo = forms.ImageField(
+        label="Profile Photo",
+        required=False,
+        validators=[validate_photo],
+    )
+    remove_photo = forms.BooleanField(
+        label="Remove current photo",
+        required=False,
+    )
+
+
 # ---------------------------------------------------------------- complaints
 class ComplaintForm(StyledFormMixin, forms.ModelForm):
     reporter_name = forms.CharField(label="Your Name", max_length=150, required=True,
@@ -103,7 +138,7 @@ class ComplaintForm(StyledFormMixin, forms.ModelForm):
         fields = [
             "reporter_name", "reporter_phone",
             "category", "road_type", "road_name", "ward", "landmark",
-            "latitude", "longitude", "severity", "description", "photo",
+            "latitude", "longitude", "description", "photo",
         ]
         widgets = {
             "latitude": forms.HiddenInput(),
@@ -113,60 +148,74 @@ class ComplaintForm(StyledFormMixin, forms.ModelForm):
             "landmark": forms.TextInput(attrs={"placeholder": "e.g. Near Forum Mall signal"}),
         }
         error_messages = {
-            "latitude": {"required": "Please pin the location on the map."},
-            "longitude": {"required": "Please pin the location on the map."},
+            "latitude": {"required": "Please allow GPS or pin the location on the map."},
+            "longitude": {"required": "Please allow GPS or pin the location on the map."},
         }
 
     def __init__(self, *args, require_photo=True, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["category"].required = False
-        self.fields["ward"].required = False
+        self.user_selected_category = False
+        for optional_field in ("category", "ward", "road_type", "road_name", "landmark", "description"):
+            self.fields[optional_field].required = False
         self.fields["photo"].required = require_photo and not (self.instance and self.instance.photo)
         self.fields["photo"].widget.attrs["accept"] = "image/*"
-        self.fields["category"].empty_label = "Select damage type (or type below)"
-        self.fields["ward"].empty_label = "Select ward (or type below)"
+        self.fields["category"].empty_label = "Auto-detected by AI (or select)"
+        self.fields["ward"].empty_label = "Auto-tracked by GPS (or select)"
 
     def clean_photo(self):
         return validate_photo(self.cleaned_data.get("photo"))
 
     def clean_description(self):
-        text = self.cleaned_data["description"].strip()
-        if len(text) < 15:
-            raise forms.ValidationError("Please describe the problem in at least 15 characters.")
-        return text
+        return (self.cleaned_data.get("description") or "").strip()
 
     def clean(self):
         cleaned = super().clean()
         cat = cleaned.get("category")
         custom_cat = (cleaned.get("custom_category") or "").strip()
-        if not cat and not custom_cat:
-            self.add_error("category", "Select a damage type or type a custom one.")
-        elif custom_cat and not cat:
+        self.user_selected_category = bool(cat or custom_cat)
+        if custom_cat and not cat:
             existing = DamageCategory.objects.filter(name__iexact=custom_cat).first()
             if existing:
                 cleaned["category"] = existing
             else:
                 cleaned["category"] = DamageCategory.objects.create(
                     name=custom_cat,
-                    default_severity=cleaned.get("severity") or "Medium",
+                    default_severity="Medium",
                     description="Citizen-submitted custom damage category.",
                 )
+        elif not cat:
+            cleaned["category"] = (
+                DamageCategory.objects.filter(name__iexact="Pothole").first()
+                or DamageCategory.objects.first()
+            )
 
-        ward = cleaned.get("ward")
-        custom_ward = (cleaned.get("custom_ward") or "").strip()
-        if not ward and not custom_ward:
-            self.add_error("ward", "Select a ward or type a custom one.")
-        elif custom_ward and not ward:
-            existing_w = Ward.objects.filter(name__iexact=custom_ward).first()
-            if existing_w:
-                cleaned["ward"] = existing_w
-            else:
-                cleaned["ward"] = Ward.objects.create(name=custom_ward, zone="City")
+        if not cleaned.get("road_type"):
+            cleaned["road_type"] = Complaint._meta.get_field("road_type").default
 
         lat, lng = cleaned.get("latitude"), cleaned.get("longitude")
         if lat is not None and lng is not None:
             if not (LAT_MIN <= float(lat) <= LAT_MAX and LNG_MIN <= float(lng) <= LNG_MAX):
                 raise forms.ValidationError("The pinned location must be inside Bengaluru.")
+
+        if not (cleaned.get("road_name") or "").strip():
+            if lat is not None and lng is not None:
+                cleaned["road_name"] = f"GPS Location ({lat}, {lng})"
+            else:
+                cleaned["road_name"] = "Bengaluru Road"
+
+        ward = cleaned.get("ward")
+        custom_ward = (cleaned.get("custom_ward") or "").strip()
+        if custom_ward and not ward:
+            existing_w = Ward.objects.filter(name__iexact=custom_ward).first()
+            if existing_w:
+                cleaned["ward"] = existing_w
+            else:
+                cleaned["ward"] = Ward.objects.create(name=custom_ward, zone="City")
+        elif not ward:
+            cleaned["ward"] = Ward.objects.first()
+
+        if not cleaned.get("description"):
+            cleaned["description"] = "AI Auto-Report: Road damage submitted with GPS & photo for automated inspection."
         return cleaned
 
 
