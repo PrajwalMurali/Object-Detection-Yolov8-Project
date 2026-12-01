@@ -24,7 +24,7 @@
         {% endif %}
         <div style="min-width:0;">
             <h3 style="margin:0 0 2px; font-size:1.05rem;">{{ request.user.first_name|default:request.user.username }}</h3>
-            <p style="margin:0; font-size:0.86rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            <p style="margin:0; font-size:0.86rem; color:#64748b; word-break:break-word;">
                 Phone: {{ user_profile.phone|default:"Not set" }}
                 &middot; DOB: {{ user_profile.date_of_birth|date:"Y-m-d"|default:"Not set" }}
                 &middot; Address: {{ user_profile.address|default:"Not set"|truncatechars:55 }}
@@ -105,7 +105,7 @@
 </section>
 
 <div id="profile-modal" style="display:none; position:fixed; inset:0; z-index:1200; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; padding:16px;">
-    <div class="card" style="width:100%; max-width:500px; margin:0; padding:24px; position:relative; box-shadow:0 20px 45px rgba(15,23,42,0.28);">
+    <div class="card" style="width:100%; max-width:500px; max-height:90vh; overflow-y:auto; margin:0; padding:24px; position:relative; box-shadow:0 20px 45px rgba(15,23,42,0.28);">
         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
             <h3 style="margin:0; font-size:1.15rem;">Basic Profile Details</h3>
             <button type="button" id="close-profile-x" aria-label="Close" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#64748b; line-height:1;">&times;</button>
@@ -135,7 +135,7 @@
                 </div>
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+            <div class="form-grid" style="gap:12px; margin-bottom:12px;">
                 <div>
                     <label for="id_full_name" style="display:block; font-weight:600; font-size:0.85rem; margin-bottom:4px;">Full Name</label>
                     {{ profile_form.full_name }}
