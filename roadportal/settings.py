@@ -15,13 +15,13 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-demo-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com",
+    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com,.vercel.app",
 ).split(",")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "CSRF_TRUSTED_ORIGINS",
-        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,http://localhost:8000,http://127.0.0.1:8000",
+        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,https://*.vercel.app,http://localhost:8000,http://127.0.0.1:8000",
     ).split(",")
     if origin.strip()
 ]
@@ -68,10 +68,19 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "roadportal.wsgi.application"
 
+if os.environ.get("VERCEL"):
+    import shutil
+    _tmp_db = Path("/tmp/db.sqlite3")
+    if not _tmp_db.exists() and (BASE_DIR / "db.sqlite3").exists():
+        shutil.copy2(BASE_DIR / "db.sqlite3", _tmp_db)
+    _db_name = _tmp_db
+else:
+    _db_name = BASE_DIR / "db.sqlite3"
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "NAME": _db_name,
     }
 }
 
@@ -94,7 +103,7 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path("/tmp/media") if os.environ.get("VERCEL") else (BASE_DIR / "media")
 
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))

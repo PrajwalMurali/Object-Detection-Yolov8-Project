@@ -1,12 +1,15 @@
-# Road Damage Complaint & Analytics Portal
+# Road Damage Complaint & YOLOv8 Analytics Portal
 
-A full-stack Django & SQLite web application for reporting, routing, resolving, and analyzing road damage complaints across Bengaluru's three responsible authorities: **GBA**, **BWSSB**, and **NHAI**.
+A full-stack **Django + YOLOv8 + OpenCV** web application for AI-powered road damage detection, automated routing, resolution tracking, and civic analytics across Bengaluru's three responsible authorities: **GBA**, **BWSSB**, and **NHAI**.
 
 ## Key Features
+- **AI Road Damage Detection (`YOLOv8s` + `RoadVision AI v4.0`):**
+  - Trained custom **YOLOv8s** object detector (`train_yolo.py`, `models/road_damage_yolov8.pt`) on the Kaggle Road Damage Dataset (`pothole`, `crack`, `manhole`).
+  - Automatic fallback to **RoadVision AI v4.0** (OpenCV multi-scale + Lab contrast + rim-edge verification) with severity scoring (0–100), bounding-box overlays, and auto-dispatch to the right authority.
 - **3 Role-Based Portals (Server-Side Enforced):**
-  - **Citizen:** Instant self-registration, raise complaints with OpenStreetMap (Leaflet) pin picker + GPS, photo upload, status timeline, "Me too" AJAX support toggle, feedback rating & reopen workflow.
-  - **Super Administrator (Control Room):** Central inbox with database-driven authority suggestion, quick assignment to GBA/BWSSB/NHAI, rejection of invalid/duplicate tickets, overdue SLA monitoring, repair verification, and master-data CRUD.
-  - **Authority Officers (`GBA`, `BWSSB`, `NHAI`):** One dedicated login per authority; isolated queue to Accept, Post Progress, Return ("Not our jurisdiction"), or Resolve with mandatory after-repair photo proof.
+  - **Citizen:** Instant self-registration, Basic Profile Details modal (optional photo, DOB, address), raise complaints with OpenStreetMap (Leaflet) pin picker + GPS, status timeline, "Me too" AJAX support toggle, PDF export, feedback rating & reopen workflow.
+  - **Super Administrator (Control Room):** Central inbox with AI-assisted authority suggestion, quick assignment to GBA/BWSSB/NHAI, rejection of invalid/duplicate tickets, overdue SLA monitoring, repair verification, and master-data CRUD.
+  - **Authority Officers (`GBA`, `BWSSB`, `NHAI`):** Dedicated login per authority; isolated queue to Accept, Post Progress, Return ("Not our jurisdiction"), or Resolve with after-repair photo proof.
 - **DBMS & Schema Design (9 Application Tables):**
   - `Authority`, `UserProfile`, `Ward`, `DamageCategory`, `RoutingRule` (M:N junction), `Complaint`, `StatusUpdate`, `ComplaintSupport` (M:N junction), `Feedback` (1:1).
   - Enforces PK, FK, `UNIQUE`, `NOT NULL`, `DEFAULT`, and multiple `CHECK` constraints at the SQLite level.
@@ -17,8 +20,8 @@ A full-stack Django & SQLite web application for reporting, routing, resolving, 
 ## Setup Instructions
 
 ```bash
-git clone https://github.com/PrajwalMurali/Road-Damage-Analytics-Web-Application.git
-cd Road-Damage-Analytics-Web-Application
+git clone https://github.com/PrajwalMurali/Object-Detection-Yolov8-Project.git
+cd Object-Detection-Yolov8-Project
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
