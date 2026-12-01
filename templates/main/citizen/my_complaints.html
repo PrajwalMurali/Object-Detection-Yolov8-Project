@@ -103,107 +103,15 @@
         </table>
     </div>
 </section>
-
-<div id="profile-modal" style="display:none; position:fixed; inset:0; z-index:1200; background:rgba(15,23,42,0.55); align-items:center; justify-content:center; padding:16px;">
-    <div class="card" style="width:100%; max-width:500px; max-height:90vh; overflow-y:auto; margin:0; padding:24px; position:relative; box-shadow:0 20px 45px rgba(15,23,42,0.28);">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
-            <h3 style="margin:0; font-size:1.15rem;">Basic Profile Details</h3>
-            <button type="button" id="close-profile-x" aria-label="Close" style="background:none; border:none; font-size:1.3rem; cursor:pointer; color:#64748b; line-height:1;">&times;</button>
-        </div>
-        <form method="post" action="{% url 'update_profile' %}" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div style="display:flex; align-items:center; gap:16px; margin-bottom:18px;">
-                {% if user_profile and user_profile.profile_photo %}
-                <img id="profile-preview-img" src="{{ user_profile.profile_photo.url }}" alt="Avatar preview"
-                    style="width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0; flex-shrink:0;">
-                {% else %}
-                <img id="profile-preview-img" src="" alt="Avatar preview"
-                    style="display:none; width:64px; height:64px; border-radius:50%; object-fit:cover; border:2px solid #e2e8f0; flex-shrink:0;">
-                <div id="profile-preview-fallback" style="width:64px; height:64px; border-radius:50%; background:#e2e8f0; color:#334155; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.35rem; flex-shrink:0;">
-                    {{ request.user.first_name|default:request.user.username|slice:":1"|upper }}
-                </div>
-                {% endif %}
-                <div>
-                    <label for="id_profile_photo" class="button btn-sm btn-outline" style="cursor:pointer; display:inline-block; margin-bottom:4px;">Upload Profile Photo</label>
-                    <input type="file" name="profile_photo" id="id_profile_photo" accept="image/jpeg,image/png,image/webp" style="display:none;">
-                    <div style="font-size:0.78rem; color:#64748b;">Optional &middot; JPG or PNG</div>
-                    {% if user_profile and user_profile.profile_photo %}
-                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.78rem; color:#dc2626; margin-top:4px; cursor:pointer;">
-                        <input type="checkbox" name="remove_photo" id="id_remove_photo"> Remove current photo
-                    </label>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div class="form-grid" style="gap:12px; margin-bottom:12px;">
-                <div>
-                    <label for="id_full_name" style="display:block; font-weight:600; font-size:0.85rem; margin-bottom:4px;">Full Name</label>
-                    {{ profile_form.full_name }}
-                </div>
-                <div>
-                    <label for="id_phone" style="display:block; font-weight:600; font-size:0.85rem; margin-bottom:4px;">Phone Number</label>
-                    {{ profile_form.phone }}
-                </div>
-            </div>
-
-            <div style="margin-bottom:12px;">
-                <label for="id_date_of_birth" style="display:block; font-weight:600; font-size:0.85rem; margin-bottom:4px;">Date of Birth</label>
-                {{ profile_form.date_of_birth }}
-            </div>
-
-            <div style="margin-bottom:18px;">
-                <label for="id_address" style="display:block; font-weight:600; font-size:0.85rem; margin-bottom:4px;">Address</label>
-                {{ profile_form.address }}
-            </div>
-
-            <div style="display:flex; justify-content:flex-end; gap:10px;">
-                <button type="button" id="profile-later-btn" class="button btn-sm btn-outline">Later</button>
-                <button type="submit" class="button btn-sm">Save Details</button>
-            </div>
-        </form>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
 document.addEventListener("DOMContentLoaded", () => {
-    const modal = document.getElementById("profile-modal");
-    const openBtn = document.getElementById("open-profile-modal");
-    const laterBtn = document.getElementById("profile-later-btn");
-    const closeX = document.getElementById("close-profile-x");
-    const photoInput = document.getElementById("id_profile_photo");
-    const previewImg = document.getElementById("profile-preview-img");
-    const fallback = document.getElementById("profile-preview-fallback");
-
-    const openModal = () => { modal.style.display = "flex"; };
-    const closeModal = () => {
-        modal.style.display = "none";
-        sessionStorage.setItem("profilePromptDismissed", "1");
-    };
-
-    if (openBtn) openBtn.addEventListener("click", openModal);
-    if (laterBtn) laterBtn.addEventListener("click", closeModal);
-    if (closeX) closeX.addEventListener("click", closeModal);
-    modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
-
-    if (photoInput) {
-        photoInput.addEventListener("change", () => {
-            const file = photoInput.files && photoInput.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                previewImg.src = ev.target.result;
-                previewImg.style.display = "block";
-                if (fallback) fallback.style.display = "none";
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-
+    const navModal = document.getElementById("nav-profile-modal");
     const needsProfile = {% if not user_profile or not user_profile.date_of_birth or not user_profile.address %}true{% else %}false{% endif %};
-    if (needsProfile && !sessionStorage.getItem("profilePromptDismissed")) {
-        openModal();
+    if (navModal && needsProfile && !sessionStorage.getItem("profilePromptDismissed")) {
+        navModal.style.display = "flex";
     }
 });
 </script>

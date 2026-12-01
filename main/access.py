@@ -49,10 +49,21 @@ staff_roles_required = role_required(UserProfile.ROLE_SUPER_ADMIN, UserProfile.R
 
 
 def user_role(request):
-    """Template context processor exposing ``role`` and ``user_authority``."""
+    """Template context processor exposing ``role``, ``user_authority``, ``user_profile``, and ``nav_profile_form``."""
     profile = get_profile(request.user) if hasattr(request, "user") else None
+    nav_profile_form = None
+    if profile is not None:
+        from .forms import UserProfileForm
+        nav_profile_form = UserProfileForm(initial={
+            "full_name": request.user.first_name or request.user.username,
+            "phone": profile.phone or "",
+            "date_of_birth": profile.date_of_birth,
+            "address": profile.address or "",
+        })
     return {
         "role": profile.role if profile else None,
         "user_authority": profile.authority if profile else None,
+        "user_profile": profile,
+        "nav_profile_form": nav_profile_form,
     }
 

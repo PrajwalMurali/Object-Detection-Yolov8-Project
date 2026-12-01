@@ -120,5 +120,44 @@ document.addEventListener("DOMContentLoaded", () => {
             if (wardSelect.value) customWard.value = "";
         });
     }
+
+    // 7. Global Top-Right User Profile Modal
+    const navModal = document.getElementById("nav-profile-modal");
+    if (navModal) {
+        const openTriggers = [
+            document.getElementById("open-nav-profile-modal"),
+            document.getElementById("open-profile-modal"),
+        ].filter(Boolean);
+        const laterBtn = document.getElementById("nav-profile-later-btn");
+        const closeX = document.getElementById("nav-profile-close-x");
+        const photoInput = document.getElementById("id_nav_profile_photo");
+        const previewImg = document.getElementById("nav-profile-preview-img");
+        const fallback = document.getElementById("nav-profile-preview-fallback");
+
+        const openModal = () => { navModal.style.display = "flex"; };
+        const closeModal = () => {
+            navModal.style.display = "none";
+            sessionStorage.setItem("profilePromptDismissed", "1");
+        };
+
+        openTriggers.forEach((btn) => btn.addEventListener("click", openModal));
+        if (laterBtn) laterBtn.addEventListener("click", closeModal);
+        if (closeX) closeX.addEventListener("click", closeModal);
+        navModal.addEventListener("click", (e) => { if (e.target === navModal) closeModal(); });
+
+        if (photoInput) {
+            photoInput.addEventListener("change", () => {
+                const file = photoInput.files && photoInput.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    previewImg.src = ev.target.result;
+                    previewImg.style.display = "block";
+                    if (fallback) fallback.style.display = "none";
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+    }
 });
 
