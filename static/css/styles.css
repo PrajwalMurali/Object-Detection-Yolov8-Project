@@ -193,6 +193,28 @@ nav.site-nav {
     color: #ffffff;
 }
 
+.nav-login-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f2942;
+    color: #ffffff;
+    border: 1px solid #0f2942;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-login-pill:hover,
+.nav-login-pill.active {
+    background: #1e3a8a;
+    border-color: #1e3a8a;
+    color: #ffffff;
+}
+
 .role-pill {
     display: inline-block;
     padding: 5px 11px;
