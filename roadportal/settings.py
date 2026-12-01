@@ -68,21 +68,31 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "roadportal.wsgi.application"
 
-if os.environ.get("VERCEL"):
-    import shutil
-    _tmp_db = Path("/tmp/db.sqlite3")
-    if not _tmp_db.exists() and (BASE_DIR / "db.sqlite3").exists():
-        shutil.copy2(BASE_DIR / "db.sqlite3", _tmp_db)
-    _db_name = _tmp_db
-else:
-    _db_name = BASE_DIR / "db.sqlite3"
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": _db_name,
+if os.environ.get("DATABASE_URL"):
+    import dj_database_url
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=os.environ["DATABASE_URL"],
+            conn_max_age=600,
+            ssl_require=True,
+        )
     }
-}
+else:
+    if os.environ.get("VERCEL"):
+        import shutil
+        _tmp_db = Path("/tmp/db.sqlite3")
+        if not _tmp_db.exists() and (BASE_DIR / "db.sqlite3").exists():
+            shutil.copy2(BASE_DIR / "db.sqlite3", _tmp_db)
+        _db_name = _tmp_db
+    else:
+        _db_name = BASE_DIR / "db.sqlite3"
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": _db_name,
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {
