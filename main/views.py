@@ -11,6 +11,7 @@ from django.http import FileResponse, Http404, HttpResponseForbidden, JsonRespon
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from .access import (
@@ -246,7 +247,10 @@ def update_profile(request):
     else:
         for err in form.errors.values():
             messages.error(request, err[0])
-    return redirect("my_complaints")
+    next_url = request.POST.get("next") or request.META.get("HTTP_REFERER") or ""
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return redirect(next_url)
+    return redirect("dashboard")
 
 
 @citizen_required

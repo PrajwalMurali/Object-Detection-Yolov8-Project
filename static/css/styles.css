@@ -215,6 +215,56 @@ nav.site-nav {
     color: #ffffff;
 }
 
+.nav-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px 4px 5px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 190px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-profile-btn:hover {
+    background: #e2e8f0;
+    border-color: #94a3b8;
+}
+
+.nav-profile-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.nav-profile-avatar--icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0f2942;
+    color: #ffffff;
+}
+
+.nav-profile-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.nav-profile-auth {
+    color: #475569;
+    font-weight: 700;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+}
+
 .role-pill {
     display: inline-block;
     padding: 5px 11px;
@@ -1343,5 +1393,20 @@ label {
 
     .feature-strip {
         grid-template-columns: 1fr;
+    }
+
+    .nav-profile-btn {
+        max-width: 145px;
+        padding: 4px 8px 4px 4px;
+        font-size: 0.8rem;
+    }
+
+    .nav-profile-auth {
+        display: none;
+    }
+
+    .page-header {
+        flex-wrap: wrap;
+        gap: 12px;
     }
 }
