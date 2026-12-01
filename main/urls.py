@@ -46,6 +46,7 @@ urlpatterns = [
 
     # Citizen
     path("my-complaints/", views.my_complaints, name="my_complaints"),
+    path("profile/update/", views.update_profile, name="update_profile"),
     path("complaints/new/", views.complaint_create, name="complaint_create"),
     path("complaints/<int:pk>/", views.complaint_detail, name="complaint_detail"),
     path("complaints/<int:pk>/pdf/", views.complaint_pdf, name="complaint_pdf"),

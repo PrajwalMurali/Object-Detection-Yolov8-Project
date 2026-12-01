@@ -16,10 +16,11 @@ from django.views.decorators.http import require_GET, require_POST
 from .access import (
     citizen_required, get_profile, get_role, officer_required, staff_roles_required, super_admin_required,
 )
+from .auto_dispatch import process_and_auto_assign
 from .forms import (
     AssignForm, AuthorityForm, CitizenRegistrationForm, ComplaintFilterForm, ComplaintForm,
     DamageCategoryForm, FeedbackForm, OfficerAccountForm, OptionalRemarkForm, RemarkForm, ResolveForm,
-    RoutingRuleForm, WardForm,
+    RoutingRuleForm, UserProfileForm, WardForm,
 )
 from .models import (
     Authority, Complaint, ComplaintSupport, DamageCategory, Feedback, RoutingRule, StatusUpdate,
@@ -202,7 +203,50 @@ def my_complaints(request):
         open=Count("id", filter=Q(status__in=C.OPEN_STATUSES), distinct=True),
         resolved=Count("id", filter=Q(status__in=[C.RESOLVED, C.CLOSED]), distinct=True),
     )
-    return render(request, "main/citizen/my_complaints.html", {"complaints": complaints, "counts": counts})
+    profile = get_profile(request.user)
+    profile_form = UserProfileForm(initial={
+        "full_name": request.user.first_name or request.user.username,
+        "phone": profile.phone if profile else "",
+        "date_of_birth": profile.date_of_birth if profile else None,
+        "address": profile.address if profile else "",
+    })
+    return render(
+        request,
+        "main/citizen/my_complaints.html",
+        {
+            "complaints": complaints,
+            "counts": counts,
+            "user_profile": profile,
+            "profile_form": profile_form,
+        },
+    )
+
+
+@login_required
+@require_POST
+def update_profile(request):
+    profile = get_profile(request.user)
+    if profile is None:
+        profile = UserProfile.objects.create(user=request.user, role=UserProfile.ROLE_CITIZEN)
+    form = UserProfileForm(request.POST, request.FILES)
+    if form.is_valid():
+        data = form.cleaned_data
+        request.user.first_name = data["full_name"].strip()
+        request.user.save(update_fields=["first_name"])
+        profile.phone = (data.get("phone") or "").strip()
+        profile.date_of_birth = data.get("date_of_birth")
+        profile.address = (data.get("address") or "").strip()
+        if data.get("profile_photo"):
+            profile.profile_photo = data["profile_photo"]
+        elif data.get("remove_photo") and profile.profile_photo:
+            profile.profile_photo.delete(save=False)
+            profile.profile_photo = None
+        profile.save()
+        messages.success(request, "Profile details updated successfully.")
+    else:
+        for err in form.errors.values():
+            messages.error(request, err[0])
+    return redirect("my_complaints")
 
 
 @citizen_required
@@ -218,7 +262,19 @@ def complaint_create(request):
                 complaint=complaint, actor=request.user, from_status="", to_status=C.SUBMITTED,
                 remark="Complaint registered by citizen.",
             )
-            messages.success(request, f"Complaint {complaint.ticket_id} submitted. Track it below.")
+            process_and_auto_assign(
+                complaint,
+                actor=request.user,
+                auto_category=not getattr(form, "user_selected_category", False),
+            )
+            if complaint.assigned_authority:
+                messages.success(
+                    request,
+                    f"Complaint {complaint.ticket_id} submitted, AI-analyzed ({complaint.severity} severity), "
+                    f"and auto-assigned to {complaint.assigned_authority.code}.",
+                )
+            else:
+                messages.success(request, f"Complaint {complaint.ticket_id} submitted. Track it below.")
             return back_to_detail(complaint)
         messages.error(request, "Please correct the errors below.")
     return render(request, "main/complaints/form.html", {"form": form, "is_edit": False})
@@ -401,7 +457,7 @@ def control_complaints(request):
             qs = qs.filter(category=data["category"])
         if data.get("severity"):
             qs = qs.filter(severity=data["severity"])
-    page = Paginator(qs, 12).get_page(request.GET.get("page"))
+    page = Paginator(qs.order_by("-created_at"), 12).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "main/control/complaints.html", {
