@@ -17,3 +17,5 @@ yolo_dataset/
 runs/
 .ultralytics/
 yolov8s.pt
+.neon
+node_modules/
