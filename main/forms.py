@@ -1,8 +1,13 @@
 """ModelForms and Forms used for data entry and validation."""
+from io import BytesIO
+from pathlib import Path
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import InMemoryUploadedFile
 from django.core.validators import RegexValidator
+from PIL import Image, ImageOps
 
 from .models import (
     LAT_MAX, LAT_MIN, LNG_MAX, LNG_MIN,
@@ -10,12 +15,43 @@ from .models import (
 )
 
 phone_validator = RegexValidator(r"^\d{10}$", "Enter a valid 10-digit phone number.")
-MAX_PHOTO_MB = 5
+MAX_PHOTO_MB = 15
+MAX_IMAGE_DIM = 1600
 
 
 def validate_photo(photo):
-    if photo and hasattr(photo, "size") and photo.size > MAX_PHOTO_MB * 1024 * 1024:
+    if not photo:
+        return photo
+    if hasattr(photo, "size") and photo.size > MAX_PHOTO_MB * 1024 * 1024:
         raise forms.ValidationError(f"Photo must be smaller than {MAX_PHOTO_MB} MB.")
+    try:
+        photo.seek(0)
+        with Image.open(photo) as img:
+            img = ImageOps.exif_transpose(img)
+            w, h = img.size
+            needs_resize = max(w, h) > MAX_IMAGE_DIM or (getattr(photo, "size", 0) > 1_200_000)
+            if needs_resize:
+                img.thumbnail((MAX_IMAGE_DIM, MAX_IMAGE_DIM), Image.Resampling.LANCZOS)
+                if img.mode not in ("RGB", "L"):
+                    img = img.convert("RGB")
+                elif img.mode == "L":
+                    img = img.convert("RGB")
+                buf = BytesIO()
+                img.save(buf, format="JPEG", quality=86, optimize=True)
+                buf.seek(0)
+                stem = Path(getattr(photo, "name", "upload.jpg")).stem or "upload"
+                return InMemoryUploadedFile(
+                    buf,
+                    field_name=getattr(photo, "field_name", "photo"),
+                    name=f"{stem}.jpg",
+                    content_type="image/jpeg",
+                    size=buf.getbuffer().nbytes,
+                    charset=None,
+                )
+        photo.seek(0)
+    except Exception:
+        if hasattr(photo, "seek"):
+            photo.seek(0)
     return photo
 
 
