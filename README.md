@@ -1,6 +1,8 @@
 # Road Damage Complaint & YOLOv8 Analytics Portal
 
-A full-stack **Django + YOLOv8 + OpenCV** web application for AI-powered road damage detection, automated routing, resolution tracking, and civic analytics across Bengaluru's three responsible authorities: **GBA**, **BWSSB**, and **NHAI**.
+**Live Portal:** https://road-damage-analytics-web-application.onrender.com/
+
+A full-stack **Django + YOLOv8 (ONNX) + Neon PostgreSQL** web application for AI-powered road damage detection, automated routing, resolution tracking, and civic analytics across Bengaluru's three responsible authorities: **GBA**, **BWSSB**, and **NHAI**.
 
 ## Key Features
 - **AI Road Damage Detection (`YOLOv8s` + `RoadVision AI v4.0`):**
