@@ -126,7 +126,7 @@ def process_and_auto_assign(complaint: Complaint, actor=None, auto_category: boo
         try:
             annotated_bytes = render_annotated_image(complaint.photo.path, analysis)
             if annotated_bytes:
-                filename = f"ai_{complaint.ticket_id or complaint.pk}.jpg"
+                filename = f"ai_{complaint.ticket_id or complaint.pk}.png"
                 complaint.ai_annotated_photo.save(filename, ContentFile(annotated_bytes), save=False)
         except Exception as exc:
             logger.warning("Failed to save AI annotated photo for %s: %s", complaint.ticket_id, exc)

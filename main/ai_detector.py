@@ -732,5 +732,5 @@ def render_annotated_image(image_path: str | Path, analysis: DamageAnalysisResul
     cv2.rectangle(frame, (0, 0), (w, 28), (20, 28, 40), -1)
     cv2.putText(frame, banner, (8, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
 
-    ok, encoded = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    ok, encoded = cv2.imencode(".png", frame)
     return encoded.tobytes() if ok else None

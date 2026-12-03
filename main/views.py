@@ -272,6 +272,24 @@ def complaint_create(request):
                 actor=request.user,
                 auto_category=not getattr(form, "user_selected_category", False),
             )
+            request.session["ai_popup"] = {
+                "kind": "intake",
+                "title": f"AI Detection Complete — {complaint.ticket_id}",
+                "badge": "AI Analyzed & Auto-Dispatched" if complaint.assigned_authority else "AI Analyzed",
+                "tone": "info",
+                "image_url": complaint.ai_annotated_photo.url if complaint.ai_annotated_photo else (complaint.photo.url if complaint.photo else ""),
+                "damage_type": complaint.detected_damage_type or complaint.category.name,
+                "severity": complaint.severity,
+                "severity_score": round(complaint.severity_score or 0.0, 1),
+                "confidence_pct": int(round((complaint.ai_confidence or 0.0) * 100)),
+                "authority": complaint.assigned_authority.code if complaint.assigned_authority else "Pending",
+                "model_version": complaint.model_version or "RoadVision AI",
+                "message": (
+                    f"Saved to database and auto-assigned to {complaint.assigned_authority.code}."
+                    if complaint.assigned_authority
+                    else "Saved to database and queued for Super Admin routing."
+                ),
+            }
             if complaint.assigned_authority:
                 messages.success(
                     request,
@@ -384,6 +402,7 @@ def complaint_detail(request, pk):
         "is_owner": is_owner,
         "has_supported": ComplaintSupport.objects.filter(complaint=complaint, user=request.user).exists(),
         "feedback": Feedback.objects.filter(complaint=complaint).first(),
+        "ai_popup": request.session.pop("ai_popup", None),
     }
     if role == UserProfile.ROLE_SUPER_ADMIN:
         context.update({
@@ -680,6 +699,22 @@ def complaint_resolve(request, pk):
                 to_status=C.IN_PROGRESS,
                 remark=f"AI Repair Verification Failed: {verification['message']} Work remains pending.",
             )
+            request.session["ai_popup"] = {
+                "kind": "repair_failed",
+                "title": f"AI Repair Check Failed — {complaint.ticket_id}",
+                "badge": "Work Still Pending (In Progress)",
+                "tone": "danger",
+                "image_url": complaint.resolution_photo.url if complaint.resolution_photo else "",
+                "damage_type": verification["detected_damage_type"],
+                "severity": "High",
+                "severity_score": round(verification["severity_score"], 1),
+                "confidence_pct": int(round(verification["max_confidence"] * 100)),
+                "authority": complaint.assigned_authority.code if complaint.assigned_authority else "Authority",
+                "model_version": verification["model_version"],
+                "message": (
+                    f"{verification['message']} Status remains In Progress in the database until the road is fully recovered."
+                ),
+            }
             messages.error(
                 request,
                 f"Work is still pending! {verification['message']} "
@@ -692,6 +727,20 @@ def complaint_resolve(request, pk):
                 request.user,
                 f"{remark} [AI Verified: Road recovered — no damage detected]",
             )
+            request.session["ai_popup"] = {
+                "kind": "repair_verified",
+                "title": f"AI Verified Repaired — {complaint.ticket_id}",
+                "badge": "No Damage Detected · Resolved",
+                "tone": "success",
+                "image_url": complaint.resolution_photo.url if complaint.resolution_photo else "",
+                "damage_type": "No Damage Detected",
+                "severity": "Low",
+                "severity_score": 0.0,
+                "confidence_pct": 100,
+                "authority": complaint.assigned_authority.code if complaint.assigned_authority else "Authority",
+                "model_version": verification["model_version"],
+                "message": "Road verified fully recovered by AI. Ticket updated to Resolved in the database.",
+            }
             messages.success(
                 request,
                 f"{complaint.ticket_id} verified by AI (no damage detected) and marked as resolved.",
