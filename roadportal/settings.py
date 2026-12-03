@@ -15,13 +15,13 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-demo-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com,.vercel.app",
+    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com,.vercel.app,.hf.space",
 ).split(",")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "CSRF_TRUSTED_ORIGINS",
-        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,https://*.vercel.app,http://localhost:8000,http://127.0.0.1:8000",
+        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,https://*.vercel.app,https://*.hf.space,http://localhost:8000,http://127.0.0.1:8000",
     ).split(",")
     if origin.strip()
 ]
