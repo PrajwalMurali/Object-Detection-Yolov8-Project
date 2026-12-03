@@ -168,7 +168,118 @@ def _try_yolo_inference(image_path: str) -> DamageAnalysisResult | None:
             },
         )
     except Exception as exc:
-        logger.warning("YOLOv8 inference failed (%s); falling back to OpenCV pipeline.", exc)
+        logger.warning("YOLOv8 inference failed (%s); falling back to ONNX/OpenCV pipeline.", exc)
+        return None
+
+
+_ONNX_CACHE: dict[str, Any] = {}
+_ONNX_CLASS_NAMES = {0: "pothole", 1: "crack", 2: "manhole"}
+
+
+def _try_onnx_inference(image_path: str) -> DamageAnalysisResult | None:
+    """Run YOLOv8 ONNX inference via onnxruntime (lightweight, no torch required)."""
+    onnx_path = getattr(settings, "YOLO_ONNX_PATH", None) or os.environ.get("YOLO_ONNX_PATH")
+    if not onnx_path or not Path(onnx_path).is_file():
+        return None
+    try:
+        import onnxruntime as ort  # type: ignore
+    except ImportError:
+        return None
+
+    try:
+        image = cv2.imread(image_path)
+        if image is None:
+            return None
+
+        session = _ONNX_CACHE.get(onnx_path)
+        if session is None:
+            session = ort.InferenceSession(onnx_path, providers=["CPUExecutionProvider"])
+            _ONNX_CACHE[onnx_path] = session
+
+        h, w = image.shape[:2]
+        imgsz = 640
+        r = min(imgsz / float(h), imgsz / float(w))
+        new_w, new_h = int(round(w * r)), int(round(h * r))
+        resized = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        pad_w, pad_h = (imgsz - new_w) / 2.0, (imgsz - new_h) / 2.0
+        top, bottom = int(round(pad_h - 0.1)), int(round(pad_h + 0.1))
+        left, right = int(round(pad_w - 0.1)), int(round(pad_w + 0.1))
+        padded = cv2.copyMakeBorder(resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+
+        blob = cv2.cvtColor(padded, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+        blob = np.transpose(blob, (2, 0, 1))[None, ...]
+
+        input_name = session.get_inputs()[0].name
+        outputs = session.run(None, {input_name: blob})
+        preds = np.squeeze(outputs[0], axis=0).T  # (8400, 4 + num_classes)
+
+        cls_scores = preds[:, 4:]
+        cls_ids = np.argmax(cls_scores, axis=1)
+        confs = cls_scores[np.arange(preds.shape[0]), cls_ids]
+        keep = confs >= 0.25
+        if not np.any(keep):
+            return None
+
+        preds = preds[keep]
+        cls_ids = cls_ids[keep]
+        confs = confs[keep]
+
+        out_scale = min(1.0, 640.0 / float(max(h, w)))
+        total_area = float(max(1, h * w))
+        candidates: list[dict[str, Any]] = []
+
+        for row, cid, conf in zip(preds, cls_ids, confs):
+            cx, cy, bw, bh = float(row[0]), float(row[1]), float(row[2]), float(row[3])
+            ox1 = max(0.0, ((cx - bw / 2.0) - left) / r)
+            oy1 = max(0.0, ((cy - bh / 2.0) - top) / r)
+            ox2 = min(float(w), ((cx + bw / 2.0) - left) / r)
+            oy2 = min(float(h), ((cy + bh / 2.0) - top) / r)
+            if ox2 <= ox1 or oy2 <= oy1:
+                continue
+
+            raw_name = _ONNX_CLASS_NAMES.get(int(cid), "pothole")
+            mapped = _map_yolo_label(raw_name)
+            area_ratio = max(0.0, (ox2 - ox1) * (oy2 - oy1)) / total_area
+            candidates.append({
+                "label": mapped,
+                "raw_label": raw_name,
+                "confidence": round(float(conf), 3),
+                "bbox": [round(v * out_scale, 1) for v in (ox1, oy1, ox2, oy2)],
+                "area_ratio": round(area_ratio, 4),
+            })
+
+        detections = _nms(candidates, iou_thresh=0.45)
+        if not detections:
+            return None
+
+        label_weights: dict[str, float] = {}
+        total_box_area = 0.0
+        for det in detections:
+            total_box_area += det["area_ratio"]
+            label_weights[det["label"]] = label_weights.get(det["label"], 0.0) + det["confidence"] * (
+                1.0 + det["area_ratio"] * 4.0
+            )
+
+        top_label = max(label_weights, key=label_weights.get)
+        avg_conf = sum(d["confidence"] for d in detections) / len(detections)
+        score = min(100.0, total_box_area * 120.0 + len(detections) * 12.0 + avg_conf * 20.0)
+        sev_label = _score_to_severity(score)
+        cause = _CAUSE_MAP.get((top_label, sev_label), "Road surface damage detected by YOLOv8 ONNX")
+        return DamageAnalysisResult(
+            detected_damage_type=top_label,
+            detected_cause=cause,
+            severity_score=round(score, 1),
+            severity_label=sev_label,
+            confidence=round(avg_conf, 3),
+            detections=detections,
+            model_version="yolov8-onnx-v1.0",
+            metrics={
+                "affected_area_pct": round(min(100.0, total_box_area * 100.0), 2),
+                "anomaly_count": float(len(detections)),
+            },
+        )
+    except Exception as exc:
+        logger.warning("YOLOv8 ONNX inference failed (%s); falling back to OpenCV pipeline.", exc)
         return None
 
 
@@ -493,6 +604,10 @@ def analyze_road_image(image_path: str | Path) -> DamageAnalysisResult | None:
     yolo_result = _try_yolo_inference(path_str)
     if yolo_result is not None:
         return yolo_result
+
+    onnx_result = _try_onnx_inference(path_str)
+    if onnx_result is not None:
+        return onnx_result
 
     image = cv2.imread(path_str)
     if image is None:
