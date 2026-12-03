@@ -617,6 +617,69 @@ def analyze_road_image(image_path: str | Path) -> DamageAnalysisResult | None:
     return _detect_with_opencv(image)
 
 
+def verify_road_repair(image_path: str | Path) -> dict[str, Any]:
+    """Verify an after-repair photo: fail if potholes or significant damage remain."""
+    path_str = str(image_path)
+    if not path_str or not Path(path_str).is_file():
+        return {
+            "is_repaired": True,
+            "model_version": "none",
+            "detected_damage_type": "None",
+            "severity_score": 0.0,
+            "box_count": 0,
+            "max_confidence": 0.0,
+            "message": "No image available for verification.",
+        }
+
+    # 1. Primary check via YOLOv8 (.pt or .onnx)
+    yolo_res = _try_yolo_inference(path_str) or _try_onnx_inference(path_str)
+    if yolo_res is not None:
+        sig_boxes = [d for d in yolo_res.detections if float(d.get("confidence", 0.0)) >= 0.30]
+        if sig_boxes:
+            max_conf = max(float(d.get("confidence", 0.0)) for d in sig_boxes)
+            return {
+                "is_repaired": False,
+                "model_version": yolo_res.model_version,
+                "detected_damage_type": yolo_res.detected_damage_type,
+                "severity_score": yolo_res.severity_score,
+                "box_count": len(sig_boxes),
+                "max_confidence": round(max_conf, 3),
+                "message": (
+                    f"AI detected {len(sig_boxes)} unresolved {yolo_res.detected_damage_type.lower()} "
+                    f"region(s) (confidence {int(round(max_conf * 100))}%)."
+                ),
+            }
+
+    # 2. Secondary OpenCV check for clear residual potholes or severe cracking
+    image = cv2.imread(path_str)
+    if image is not None:
+        cv_res = _detect_with_opencv(image)
+        if cv_res.detected_damage_type == "Pothole" and len(cv_res.detections) >= 1 and cv_res.severity_score >= 28.0:
+            max_conf = max(float(d.get("confidence", 0.0)) for d in cv_res.detections)
+            return {
+                "is_repaired": False,
+                "model_version": cv_res.model_version,
+                "detected_damage_type": cv_res.detected_damage_type,
+                "severity_score": cv_res.severity_score,
+                "box_count": len(cv_res.detections),
+                "max_confidence": round(max_conf, 3),
+                "message": (
+                    f"AI detected {len(cv_res.detections)} unresolved pothole region(s) "
+                    f"(severity {cv_res.severity_score:.0f}/100)."
+                ),
+            }
+
+    return {
+        "is_repaired": True,
+        "model_version": yolo_res.model_version if yolo_res else "RoadVision AI v4.0",
+        "detected_damage_type": "No Damage",
+        "severity_score": 0.0,
+        "box_count": 0,
+        "max_confidence": 0.0,
+        "message": "Road verified repaired — no potholes or surface damage detected.",
+    }
+
+
 _SEVERITY_COLORS = {
     "High": (45, 45, 220),    # BGR red
     "Medium": (0, 165, 245),  # BGR amber

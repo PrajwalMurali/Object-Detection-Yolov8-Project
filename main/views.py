@@ -17,6 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 from .access import (
     citizen_required, get_profile, get_role, officer_required, staff_roles_required, super_admin_required,
 )
+from .ai_detector import verify_road_repair
 from .auto_dispatch import process_and_auto_assign
 from .forms import (
     AssignForm, AuthorityForm, CitizenRegistrationForm, ComplaintFilterForm, ComplaintForm,
@@ -669,8 +670,32 @@ def complaint_resolve(request, pk):
     form = ResolveForm(request.POST, request.FILES, instance=complaint)
     if form.is_valid():
         complaint = form.save(commit=False)
-        complaint.change_status(C.RESOLVED, request.user, form.cleaned_data["remark"])
-        messages.success(request, f"{complaint.ticket_id} marked as resolved. Awaiting verification.")
+        complaint.save()
+        verification = verify_road_repair(complaint.resolution_photo.path)
+        if not verification["is_repaired"]:
+            StatusUpdate.objects.create(
+                complaint=complaint,
+                actor=request.user,
+                from_status=C.IN_PROGRESS,
+                to_status=C.IN_PROGRESS,
+                remark=f"AI Repair Verification Failed: {verification['message']} Work remains pending.",
+            )
+            messages.error(
+                request,
+                f"Work is still pending! {verification['message']} "
+                f"Please complete the road repair properly and upload a clear photo of the recovered road.",
+            )
+        else:
+            remark = form.cleaned_data["remark"].strip()
+            complaint.change_status(
+                C.RESOLVED,
+                request.user,
+                f"{remark} [AI Verified: Road recovered — no damage detected]",
+            )
+            messages.success(
+                request,
+                f"{complaint.ticket_id} verified by AI (no damage detected) and marked as resolved.",
+            )
     else:
         form_errors_to_messages(request, form)
     return back_to_detail(complaint)
