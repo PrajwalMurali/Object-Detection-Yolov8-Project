@@ -244,6 +244,47 @@
         {% endfor %}
     </ul>
 </section>
+
+{% if ai_popup %}
+<div id="ai-result-popup" style="display:flex; position:fixed; inset:0; z-index:1300; background:rgba(15,23,42,0.68); align-items:center; justify-content:center; padding:16px;">
+    <div class="card" style="width:100%; max-width:620px; max-height:92vh; overflow-y:auto; margin:0; padding:22px; position:relative; box-shadow:0 24px 60px rgba(15,23,42,0.38);">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px;">
+            <div>
+                <span class="status-badge {% if ai_popup.tone == 'danger' %}status-rejected-badge{% elif ai_popup.tone == 'success' %}status-resolved-badge{% else %}status-assigned-badge{% endif %}">
+                    {{ ai_popup.badge }}
+                </span>
+                <h3 style="margin:8px 0 0; font-size:1.18rem;">{{ ai_popup.title }}</h3>
+            </div>
+            <button type="button" id="ai-popup-close-x" aria-label="Close" style="background:none; border:none; font-size:1.45rem; cursor:pointer; color:#64748b; line-height:1;">&times;</button>
+        </div>
+
+        {% if ai_popup.image_url %}
+        <div style="margin-bottom:14px; background:#0f172a; border-radius:10px; overflow:hidden; border:1px solid #1e293b;">
+            <img src="{{ ai_popup.image_url }}" alt="AI Detection PNG" style="width:100%; max-height:320px; object-fit:contain; display:block;">
+        </div>
+        {% endif %}
+
+        <div class="form-grid" style="gap:10px; margin-bottom:12px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+            <div><strong>Detected:</strong> {{ ai_popup.damage_type }}</div>
+            <div><strong>Severity:</strong> {{ ai_popup.severity }} ({{ ai_popup.severity_score }}/100)</div>
+            <div><strong>Confidence:</strong> {{ ai_popup.confidence_pct }}%</div>
+            <div><strong>Authority:</strong> {{ ai_popup.authority }}</div>
+            <div class="full-width"><small style="color:#475569;"><strong>AI Engine:</strong> {{ ai_popup.model_version }}</small></div>
+        </div>
+
+        <p style="margin:0 0 16px; font-weight:600; color:{% if ai_popup.tone == 'danger' %}#b91c1c{% elif ai_popup.tone == 'success' %}#15803d{% else %}#0f172a{% endif %};">
+            {{ ai_popup.message }}
+        </p>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+            {% if ai_popup.image_url %}
+            <a href="{{ ai_popup.image_url }}" download class="button btn-sm btn-outline">Download PNG</a>
+            {% endif %}
+            <button type="button" id="ai-popup-ok-btn" class="button btn-sm">Continue</button>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
@@ -257,6 +298,14 @@
         maxZoom: 19
     }).addTo(map);
     L.marker([lat, lng]).addTo(map).bindPopup("{{ complaint.ticket_id }}: {{ complaint.road_name|escapejs }}").openPopup();
+
+    const aiPopup = document.getElementById("ai-result-popup");
+    if (aiPopup) {
+        const closePopup = () => { aiPopup.style.display = "none"; };
+        document.getElementById("ai-popup-close-x")?.addEventListener("click", closePopup);
+        document.getElementById("ai-popup-ok-btn")?.addEventListener("click", closePopup);
+        aiPopup.addEventListener("click", (e) => { if (e.target === aiPopup) closePopup(); });
+    }
 });
 </script>
 {% endblock %}
