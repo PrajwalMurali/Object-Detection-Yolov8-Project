@@ -18,7 +18,7 @@ from .access import (
     citizen_required, get_profile, get_role, officer_required, staff_roles_required, super_admin_required,
 )
 from .ai_detector import verify_road_repair
-from .auto_dispatch import process_and_auto_assign
+from .auto_dispatch import _local_photo_path, process_and_auto_assign
 from .forms import (
     AssignForm, AuthorityForm, CitizenRegistrationForm, ComplaintFilterForm, ComplaintForm,
     DamageCategoryForm, FeedbackForm, OfficerAccountForm, OptionalRemarkForm, RemarkForm, ResolveForm,
@@ -807,7 +807,16 @@ def complaint_resolve(request, pk):
     if form.is_valid():
         complaint = form.save(commit=False)
         complaint.save()
-        verification = verify_road_repair(complaint.resolution_photo.path)
+        res_path, res_is_temp = _local_photo_path(complaint.resolution_photo)
+        try:
+            verification = verify_road_repair(res_path)
+        finally:
+            if res_is_temp and res_path:
+                import os
+                try:
+                    os.remove(res_path)
+                except OSError:
+                    pass
         if not verification["is_repaired"]:
             StatusUpdate.objects.create(
                 complaint=complaint,
