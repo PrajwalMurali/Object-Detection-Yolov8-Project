@@ -1,0 +1,14 @@
+.git/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+.env
+.env.*
+yolo_dataset/
+runs/
+.ultralytics/
+yolov8s.pt
+staticfiles/
+.vscode/
+.idea/
