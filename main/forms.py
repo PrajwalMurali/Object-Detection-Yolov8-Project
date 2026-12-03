@@ -39,6 +39,12 @@ class CitizenRegistrationForm(StyledFormMixin, UserCreationForm):
         model = User
         fields = ["username", "first_name", "email", "phone"]
 
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("This username is already taken.")
+        return username
+
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
