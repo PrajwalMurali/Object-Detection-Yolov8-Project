@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
+import tempfile
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -88,12 +90,32 @@ def notify_authority(complaint: Complaint) -> bool:
         return False
 
 
+def _local_photo_path(field_file):
+    """Return (local_path, is_temp) so AI works with both local disk and Cloudinary storage."""
+    try:
+        path = field_file.path
+        if path and os.path.isfile(path):
+            return path, False
+    except Exception:
+        pass
+    suffix = os.path.splitext(getattr(field_file, "name", "") or ".jpg")[1] or ".jpg"
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        with field_file.open("rb") as src:
+            tmp.write(src.read())
+    finally:
+        tmp.close()
+    return tmp.name, True
+
+
 def process_and_auto_assign(complaint: Complaint, actor=None, auto_category: bool = False) -> DamageAnalysisResult | None:
     """Run OpenCV/YOLO inspection on the uploaded photo and auto-assign without manual work."""
     analysis: DamageAnalysisResult | None = None
+    local_path, is_temp = (None, False)
     if complaint.photo:
         try:
-            analysis = analyze_road_image(complaint.photo.path)
+            local_path, is_temp = _local_photo_path(complaint.photo)
+            analysis = analyze_road_image(local_path)
         except Exception as exc:
             logger.warning("AI image analysis failed for %s: %s", complaint.ticket_id, exc)
 
@@ -124,12 +146,18 @@ def process_and_auto_assign(complaint: Complaint, actor=None, auto_category: boo
             )
 
         try:
-            annotated_bytes = render_annotated_image(complaint.photo.path, analysis)
+            annotated_bytes = render_annotated_image(local_path, analysis) if local_path else None
             if annotated_bytes:
                 filename = f"ai_{complaint.ticket_id or complaint.pk}.png"
                 complaint.ai_annotated_photo.save(filename, ContentFile(annotated_bytes), save=False)
         except Exception as exc:
             logger.warning("Failed to save AI annotated photo for %s: %s", complaint.ticket_id, exc)
+
+    if is_temp and local_path and os.path.isfile(local_path):
+        try:
+            os.remove(local_path)
+        except OSError:
+            pass
 
     target_authority = resolve_authority(complaint)
     complaint.suggested_authority = target_authority

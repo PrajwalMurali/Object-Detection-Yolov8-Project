@@ -8,3 +8,5 @@ numpy>=1.26
 dj-database-url>=2.2
 psycopg[binary]>=3.2
 onnxruntime>=1.18
+cloudinary>=1.41.0
+django-cloudinary-storage>=0.3.0
