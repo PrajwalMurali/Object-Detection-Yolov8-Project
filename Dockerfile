@@ -3,8 +3,6 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    YOLO_CONFIG_DIR=/tmp/.ultralytics \
-    MPLCONFIGDIR=/tmp/.matplotlib \
     DJANGO_SETTINGS_MODULE=roadportal.settings
 
 WORKDIR /app
@@ -16,11 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --upgrade pip \
-    && pip install -r requirements.txt \
-    && pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-    && pip install matplotlib pyyaml requests tqdm psutil polars ultralytics-thop \
-    && pip install --no-deps ultralytics
+RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY . .
 

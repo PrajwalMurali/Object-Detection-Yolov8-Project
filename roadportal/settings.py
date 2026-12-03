@@ -137,3 +137,7 @@ YOLO_MODEL_PATH = os.environ.get(
     "YOLO_MODEL_PATH",
     str(BASE_DIR / "models" / "road_damage_yolov8.pt"),
 )
+YOLO_ONNX_PATH = os.environ.get(
+    "YOLO_ONNX_PATH",
+    str(BASE_DIR / "models" / "road_damage_yolov8.onnx"),
+)
