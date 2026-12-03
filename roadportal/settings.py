@@ -68,7 +68,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "roadportal.wsgi.application"
 
-if os.environ.get("DATABASE_URL"):
+if os.environ.get("DATABASE_URL", "").startswith(("postgres://", "postgresql://")):
     import dj_database_url
     DATABASES = {
         "default": dj_database_url.config(
