@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 try:
@@ -115,7 +116,7 @@ WHITENOISE_USE_FINDERS = True
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path("/tmp/media") if os.environ.get("VERCEL") else (BASE_DIR / "media")
 
-if os.environ.get("CLOUDINARY_URL"):
+if os.environ.get("CLOUDINARY_URL") and "test" not in sys.argv:
     INSTALLED_APPS = [*INSTALLED_APPS, "cloudinary_storage", "cloudinary"]
     STORAGES = {
         "default": {

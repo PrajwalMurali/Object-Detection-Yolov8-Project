@@ -27,6 +27,17 @@
     --shadow: 0 4px 16px rgba(15, 41, 66, 0.06);
 }
 
+html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
 body {
     font-family: "Inter", "Noto Sans Kannada", "Segoe UI", "Nirmala UI", system-ui, -apple-system, sans-serif;
     background: var(--bg);
@@ -901,7 +912,18 @@ input:focus, select:focus, textarea:focus {
 
 
 /* === Multi-Screen Responsive Hardening (Desktop / Tablet / Mobile) === */
-html, body {
+html, html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+body {
     overflow-x: hidden;
 }
 
@@ -1066,6 +1088,17 @@ canvas {
 
 /* === Comprehensive Responsive Fixes (320px -> 1440px+) === */
 html,
+html,
+body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
 body {
     overflow-x: clip;
     max-width: 100%;
@@ -1292,9 +1325,10 @@ label {
 
 .hero-banner__copy h2 {
     color: #ffffff;
-    font-size: clamp(1.8rem, 3vw, 2.55rem);
-    line-height: 1.18;
+    font-size: clamp(1.4rem, 2.8vw, 2.35rem);
+    line-height: 1.24;
     margin-bottom: 14px;
+    overflow-wrap: anywhere;
 }
 
 .hero-banner__copy p {
