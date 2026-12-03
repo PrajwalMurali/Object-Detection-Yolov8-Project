@@ -60,10 +60,14 @@ def user_role(request):
             "date_of_birth": profile.date_of_birth,
             "address": profile.address or "",
         })
+    login_popup = None
+    if profile is not None and request.method == "GET":
+        login_popup = request.session.pop("login_popup", None)
     return {
         "role": profile.role if profile else None,
         "user_authority": profile.authority if profile else None,
         "user_profile": profile,
         "nav_profile_form": nav_profile_form,
+        "login_popup": login_popup,
     }
 

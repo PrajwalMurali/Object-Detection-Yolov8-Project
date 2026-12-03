@@ -159,5 +159,14 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
     }
+
+    // 8. Role-Based Login Alert Popup
+    const loginPopup = document.getElementById("login-alert-popup");
+    if (loginPopup) {
+        const closeLoginPopup = () => { loginPopup.style.display = "none"; };
+        document.getElementById("login-popup-close-x")?.addEventListener("click", closeLoginPopup);
+        document.getElementById("login-popup-later")?.addEventListener("click", closeLoginPopup);
+        loginPopup.addEventListener("click", (e) => { if (e.target === loginPopup) closeLoginPopup(); });
+    }
 });
 

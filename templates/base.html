@@ -179,6 +179,45 @@
     </div>
     {% endif %}
 
+    {% if request.user.is_authenticated and login_popup %}
+    <div id="login-alert-popup" style="display:flex; position:fixed; inset:0; z-index:1250; background:rgba(15,23,42,0.62); align-items:center; justify-content:center; padding:16px;">
+        <div class="card" style="width:100%; max-width:500px; max-height:90vh; overflow-y:auto; margin:0; padding:24px; position:relative; box-shadow:0 24px 60px rgba(15,23,42,0.35);">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:10px;">
+                <div>
+                    <span class="status-badge {% if login_popup.tone == 'success' %}status-resolved-badge{% else %}status-assigned-badge{% endif %}">
+                        {{ login_popup.badge }}
+                    </span>
+                    <h3 style="margin:8px 0 0; font-size:1.18rem;">{{ login_popup.title }}</h3>
+                </div>
+                <button type="button" id="login-popup-close-x" aria-label="Close" style="background:none; border:none; font-size:1.4rem; cursor:pointer; color:#64748b; line-height:1;">&times;</button>
+            </div>
+
+            <p style="margin:0 0 14px; color:#1e293b;">{{ login_popup.message }}</p>
+
+            {% if login_popup.items %}
+            <ul style="list-style:none; padding:0; margin:0 0 16px; display:grid; gap:8px;">
+                {% for item in login_popup.items %}
+                <li style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div style="font-size:0.86rem;">
+                        <strong>{{ item.ticket_id }}</strong> &middot; {{ item.label }}
+                    </div>
+                    <a href="{{ item.url }}" class="button btn-sm btn-outline">View</a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap;">
+                <button type="button" id="login-popup-later" class="button btn-sm btn-outline">Dismiss</button>
+                {% if login_popup.secondary_url %}
+                <a href="{{ login_popup.secondary_url }}" class="button btn-sm btn-outline">{{ login_popup.secondary_label }}</a>
+                {% endif %}
+                <a href="{{ login_popup.cta_url }}" class="button btn-sm">{{ login_popup.cta_label }}</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     {% block extra_scripts %}{% endblock %}
 </body>
 </html>

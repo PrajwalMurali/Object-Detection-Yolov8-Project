@@ -2,7 +2,7 @@ from collections import OrderedDict
 from datetime import timedelta
 
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.paginator import Paginator
@@ -160,15 +160,132 @@ def register_view(request):
     return render(request, "main/register.html", {"form": form})
 
 
+def _build_login_popup(user):
+    """Build role-specific alert popup payload shown immediately after login."""
+    profile = get_profile(user)
+    role = profile.role if profile else UserProfile.ROLE_CITIZEN
+
+    if role == UserProfile.ROLE_SUPER_ADMIN:
+        qs = Complaint.objects.filter(status__in=[C.SUBMITTED, C.ASSIGNED, C.RETURNED]).select_related(
+            "category", "ward", "assigned_authority"
+        ).order_by("-created_at")
+        total = qs.count()
+        items = [
+            {
+                "ticket_id": c.ticket_id,
+                "label": f"{c.category.name} · {c.ward.name} ({c.status})",
+                "url": reverse("complaint_detail", args=[c.pk]),
+            }
+            for c in qs[:5]
+        ]
+        return {
+            "title": "Control Room — New Complaints",
+            "badge": f"{total} Active / New" if total else "Inbox Clear",
+            "tone": "info" if total else "success",
+            "message": (
+                f"You have {total} new/active complaint(s) in the portal."
+                if total
+                else "No new complaints at the moment."
+            ),
+            "items": items,
+            "cta_label": "Open Control Room",
+            "cta_url": reverse("control_dashboard"),
+        }
+
+    if role == UserProfile.ROLE_OFFICER and profile and profile.authority:
+        auth = profile.authority
+        qs = Complaint.objects.filter(
+            assigned_authority=auth,
+            status__in=[C.ASSIGNED, C.REOPENED],
+        ).select_related("category", "ward").order_by("-assigned_at", "-created_at")
+        total = qs.count()
+        items = [
+            {
+                "ticket_id": c.ticket_id,
+                "label": f"{c.category.name} · {c.road_name} ({c.severity})",
+                "url": reverse("complaint_detail", args=[c.pk]),
+            }
+            for c in qs[:5]
+        ]
+        return {
+            "title": f"{auth.code} — New Assigned Work",
+            "badge": f"{total} New Work Order(s)" if total else "Queue Clear",
+            "tone": "info" if total else "success",
+            "message": (
+                f"You have {total} newly assigned or reopened complaint(s) for {auth.code}."
+                if total
+                else f"No newly assigned work orders for {auth.code} right now."
+            ),
+            "items": items,
+            "cta_label": f"Open {auth.code} Queue",
+            "cta_url": reverse("authority_dashboard"),
+        }
+
+    # Citizen login popup
+    my_qs = Complaint.objects.filter(citizen=user).select_related("category", "assigned_authority").order_by("-created_at")
+    resolved_qs = my_qs.filter(status__in=[C.RESOLVED, C.CLOSED])
+    if resolved_qs.exists():
+        latest = resolved_qs.first()
+        return {
+            "title": "Your Complaint Has Been Resolved!",
+            "badge": f"{latest.ticket_id} · {latest.status}",
+            "tone": "success",
+            "message": f"Good news! Your complaint {latest.ticket_id} ({latest.category.name} on {latest.road_name}) has been resolved.",
+            "items": [
+                {
+                    "ticket_id": c.ticket_id,
+                    "label": f"{c.category.name} · {c.road_name} ({c.status})",
+                    "url": reverse("complaint_detail", args=[c.pk]),
+                }
+                for c in resolved_qs[:3]
+            ],
+            "cta_label": "View Resolved Complaint",
+            "cta_url": reverse("complaint_detail", args=[latest.pk]),
+            "secondary_label": "Raise Another Complaint",
+            "secondary_url": reverse("complaint_create"),
+        }
+
+    if my_qs.exists():
+        latest = my_qs.first()
+        auth_code = latest.assigned_authority.code if latest.assigned_authority else "Pending Routing"
+        return {
+            "title": "Welcome Back — Complaint Status",
+            "badge": f"{latest.ticket_id} · {latest.status}",
+            "tone": "info",
+            "message": f"Your complaint {latest.ticket_id} is currently {latest.status} ({auth_code}). Need to report another issue?",
+            "items": [],
+            "cta_label": "Raise a Complaint",
+            "cta_url": reverse("complaint_create"),
+        }
+
+    return {
+        "title": "Welcome! Raise a Complaint",
+        "badge": "Citizen Portal",
+        "tone": "info",
+        "message": "Spot a pothole, waterlogging, or broken road? Raise a complaint with a photo and GPS location — our AI inspects and routes it automatically.",
+        "items": [],
+        "cta_label": "Raise a Complaint",
+        "cta_url": reverse("complaint_create"),
+    }
+
+
 def login_view(request):
     if request.user.is_authenticated:
         return redirect("dashboard")
-    form = AuthenticationForm(request, data=request.POST or None)
+    post_data = None
+    if request.method == "POST":
+        post_data = request.POST.copy()
+        raw_username = (post_data.get("username") or "").strip()
+        if raw_username:
+            matched = get_user_model().objects.filter(username__iexact=raw_username).first()
+            post_data["username"] = matched.username if matched else raw_username
+    form = AuthenticationForm(request, data=post_data)
     for field in form.fields.values():
         field.widget.attrs["class"] = "input"
     if request.method == "POST" and form.is_valid():
         user = form.get_user()
         login(request, user)
+        request.session["login_popup"] = _build_login_popup(user)
         messages.success(request, f"Logged in as {user.username}.")
         next_url = request.POST.get("next")
         if next_url and next_url.startswith("/") and not next_url.startswith("//"):

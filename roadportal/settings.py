@@ -131,6 +131,10 @@ LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/dashboard/"
 LOGOUT_REDIRECT_URL = "/login/"
 
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # Keep login sessions valid for 14 days
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_SAVE_EVERY_REQUEST = True
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 YOLO_MODEL_PATH = os.environ.get(
