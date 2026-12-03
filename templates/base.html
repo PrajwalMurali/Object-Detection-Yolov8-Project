@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f2942">
     <title>{% block title %}Road Damage Portal{% endblock %} | Civic Infrastructure Portal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
     {% block extra_head %}{% endblock %}
     <script src="{% static 'js/app.js' %}" defer></script>
@@ -20,7 +23,7 @@
                 <div>
                     <h1>Road Damage Complaint &amp; Analytics Portal</h1>
                     {% if not '/login/' in request.path and not '/register/' in request.path %}
-                        <p>Unified Civic Grievance Portal &middot; GBA &middot; BWSSB &middot; NHAI</p>
+                        <p>ಸ್ಮಾರ್ಟ್ ರಸ್ತೆಗಾಗಿ AI ದೃಷ್ಟಿ &mdash; Smart AI Vision for Safer Streets.</p>
                     {% endif %}
                 </div>
             </div>
