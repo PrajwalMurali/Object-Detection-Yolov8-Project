@@ -1,7 +1,0 @@
-yolo_dataset/
-runs/
-.ultralytics/
-yolov8s.pt
-__pycache__/
-*.pyc
-media/
