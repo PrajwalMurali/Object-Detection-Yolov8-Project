@@ -190,11 +190,11 @@
             {{ remark_form.as_p }}
             <button type="submit" class="button btn-outline" style="margin-top:10px;">Post Update</button>
         </form>
-        <form method="post" action="{% url 'complaint_resolve' complaint.pk %}" enctype="multipart/form-data">
+        <form id="resolve-form" method="post" action="{% url 'complaint_resolve' complaint.pk %}" enctype="multipart/form-data">
             {% csrf_token %}
             <h4>Mark Resolved (After-Repair Photo Required)</h4>
             {{ resolve_form.as_p }}
-            <button type="submit" class="button btn-success" style="margin-top:10px;">Submit Resolution</button>
+            <button type="submit" id="resolve-submit-btn" class="button btn-success" style="margin-top:10px;">Submit Resolution</button>
         </form>
     </div>
     {% else %}
@@ -292,20 +292,95 @@
     document.addEventListener("DOMContentLoaded", () => {
         const lat = {{ complaint.latitude }};
         const lng = {{ complaint.longitude }};
-    const map = L.map("detail-map").setView([lat, lng], 15);
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
-        maxZoom: 19
-    }).addTo(map);
-    L.marker([lat, lng]).addTo(map).bindPopup("{{ complaint.ticket_id }}: {{ complaint.road_name|escapejs }}").openPopup();
+        if (typeof L !== "undefined") {
+            const map = L.map("detail-map").setView([lat, lng], 15);
+            L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+                attribution: "Tiles &copy; Esri &copy; OpenStreetMap contributors",
+                maxZoom: 19
+            }).addTo(map);
+            L.marker([lat, lng]).addTo(map).bindPopup("{{ complaint.ticket_id }}: {{ complaint.road_name|escapejs }}").openPopup();
+        }
 
-    const aiPopup = document.getElementById("ai-result-popup");
-    if (aiPopup) {
-        const closePopup = () => { aiPopup.style.display = "none"; };
-        document.getElementById("ai-popup-close-x")?.addEventListener("click", closePopup);
-        document.getElementById("ai-popup-ok-btn")?.addEventListener("click", closePopup);
-        aiPopup.addEventListener("click", (e) => { if (e.target === aiPopup) closePopup(); });
-    }
-});
+        const aiPopup = document.getElementById("ai-result-popup");
+        if (aiPopup) {
+            const closePopup = () => { aiPopup.style.display = "none"; };
+            document.getElementById("ai-popup-close-x")?.addEventListener("click", closePopup);
+            document.getElementById("ai-popup-ok-btn")?.addEventListener("click", closePopup);
+            aiPopup.addEventListener("click", (e) => { if (e.target === aiPopup) closePopup(); });
+        }
+
+        const resolveForm = document.getElementById("resolve-form");
+        const resolveBtn = document.getElementById("resolve-submit-btn");
+        if (resolveForm && resolveBtn) {
+            const photoInput = resolveForm.querySelector('input[type="file"]');
+            let isSubmitting = false;
+
+            const compressIfLarge = (file) => new Promise((resolve) => {
+                if (!file || file.size <= 1200000 || !window.DataTransfer) {
+                    resolve(file);
+                    return;
+                }
+                const img = new Image();
+                const objUrl = URL.createObjectURL(file);
+                img.onload = () => {
+                    URL.revokeObjectURL(objUrl);
+                    try {
+                        const maxDim = 1600;
+                        let { width, height } = img;
+                        if (Math.max(width, height) > maxDim) {
+                            const scale = maxDim / Math.max(width, height);
+                            width = Math.round(width * scale);
+                            height = Math.round(height * scale);
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext("2d");
+                        if (!ctx) { resolve(file); return; }
+                        ctx.drawImage(img, 0, 0, width, height);
+                        canvas.toBlob((blob) => {
+                            if (!blob) { resolve(file); return; }
+                            const baseName = (file.name || "repair").replace(/\.[^.]+$/, "");
+                            resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+                        }, "image/jpeg", 0.85);
+                    } catch (_) {
+                        resolve(file);
+                    }
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(objUrl);
+                    resolve(file);
+                };
+                img.src = objUrl;
+            });
+
+            resolveForm.addEventListener("submit", async (e) => {
+                if (isSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+                const file = photoInput && photoInput.files && photoInput.files[0];
+                if (file && file.size > 1200000 && window.DataTransfer) {
+                    e.preventDefault();
+                    isSubmitting = true;
+                    resolveBtn.disabled = true;
+                    resolveBtn.textContent = "AI Verifying Repair Photo...";
+                    try {
+                        const compressed = await compressIfLarge(file);
+                        if (compressed && compressed !== file) {
+                            const dt = new DataTransfer();
+                            dt.items.add(compressed);
+                            photoInput.files = dt.files;
+                        }
+                    } catch (_) { /* fall back to original file */ }
+                    resolveForm.submit();
+                    return;
+                }
+                isSubmitting = true;
+                resolveBtn.disabled = true;
+                resolveBtn.textContent = "AI Verifying Repair Photo...";
+            });
+        }
+    });
 </script>
 {% endblock %}
