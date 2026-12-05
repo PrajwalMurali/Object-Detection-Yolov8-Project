@@ -13,7 +13,7 @@
     {% block extra_head %}{% endblock %}
     <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body>
     <div class="gov-stripe" aria-hidden="true"></div>
 
     <header class="site-header {% if '/login/' in request.path or '/register/' in request.path %}auth-header{% endif %}">
