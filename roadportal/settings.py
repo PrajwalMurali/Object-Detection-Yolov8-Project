@@ -16,13 +16,13 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-demo-key")
 DEBUG = os.environ.get("DEBUG", "True").lower() == "true"
 ALLOWED_HOSTS = os.environ.get(
     "ALLOWED_HOSTS",
-    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com,.vercel.app,.hf.space",
+    "127.0.0.1,localhost,testserver,road-damage-analytics-web-application.onrender.com,.onrender.com,.hf.space",
 ).split(",")
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.environ.get(
         "CSRF_TRUSTED_ORIGINS",
-        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,https://*.vercel.app,https://*.hf.space,http://localhost:8000,http://127.0.0.1:8000",
+        "https://road-damage-analytics-web-application.onrender.com,https://*.onrender.com,https://*.hf.space,http://localhost:8000,http://127.0.0.1:8000",
     ).split(",")
     if origin.strip()
 ]
@@ -79,19 +79,10 @@ if os.environ.get("DATABASE_URL", "").startswith(("postgres://", "postgresql://"
         )
     }
 else:
-    if os.environ.get("VERCEL"):
-        import shutil
-        _tmp_db = Path("/tmp/db.sqlite3")
-        if not _tmp_db.exists() and (BASE_DIR / "db.sqlite3").exists():
-            shutil.copy2(BASE_DIR / "db.sqlite3", _tmp_db)
-        _db_name = _tmp_db
-    else:
-        _db_name = BASE_DIR / "db.sqlite3"
-
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": _db_name,
+            "NAME": BASE_DIR / "db.sqlite3",
         }
     }
 
@@ -114,7 +105,7 @@ STATICFILES_STORAGE = "whitenoise.storage.CompressedStaticFilesStorage"
 WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path("/tmp/media") if os.environ.get("VERCEL") else (BASE_DIR / "media")
+MEDIA_ROOT = BASE_DIR / "media"
 
 if os.environ.get("CLOUDINARY_URL") and "test" not in sys.argv:
     INSTALLED_APPS = [*INSTALLED_APPS, "cloudinary_storage", "cloudinary"]
