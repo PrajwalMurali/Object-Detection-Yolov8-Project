@@ -80,6 +80,12 @@ def form_errors_to_messages(request, form):
 # =====================================================================
 # Public pages
 # =====================================================================
+@require_GET
+def health_check(request):
+    """Lightweight health check endpoint for Render."""
+    return JsonResponse({"status": "ok"})
+
+
 def landing(request):
     qs = Complaint.objects.all()
     stats = {
