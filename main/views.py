@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, Q
+from django.db.models import Avg, Case, Count, IntegerField, Q, Value, When
 from django.http import FileResponse, Http404, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -178,7 +178,7 @@ def _build_login_popup(user):
     if role == UserProfile.ROLE_SUPER_ADMIN:
         qs = Complaint.objects.filter(status__in=[C.SUBMITTED, C.ASSIGNED, C.RETURNED]).select_related(
             "category", "ward", "assigned_authority"
-        ).order_by("-created_at")
+        ).order_by("-created_at", "-id")
         total = qs.count()
         items = [
             {
@@ -207,7 +207,7 @@ def _build_login_popup(user):
         qs = Complaint.objects.filter(
             assigned_authority=auth,
             status__in=[C.ASSIGNED, C.REOPENED],
-        ).select_related("category", "ward").order_by("-assigned_at", "-created_at")
+        ).select_related("category", "ward").order_by("-created_at", "-id")
         total = qs.count()
         items = [
             {
@@ -745,6 +745,14 @@ OFFICER_TABS = OrderedDict([
 ])
 
 
+OFFICER_SORT_OPTIONS = [
+    ("newest", "Most Recent"),
+    ("due", "Due Soonest (Queue)"),
+    ("severity", "Severity (High to Low)"),
+    ("oldest", "Oldest First"),
+]
+
+
 @officer_required
 def authority_dashboard(request):
     authority = get_profile(request.user).authority
@@ -753,11 +761,31 @@ def authority_dashboard(request):
     tab = request.GET.get("tab", "new")
     if tab not in OFFICER_TABS:
         tab = "new"
+    sort = request.GET.get("sort", "newest")
+    valid_sorts = {key for key, _ in OFFICER_SORT_OPTIONS}
+    if sort not in valid_sorts:
+        sort = "newest"
     tabs = [
         {"key": key, "label": label, "count": base.filter(status__in=statuses).count()}
         for key, (label, statuses) in OFFICER_TABS.items()
     ]
-    complaints = base.filter(status__in=OFFICER_TABS[tab][1]).order_by("due_at")
+    complaints = base.filter(status__in=OFFICER_TABS[tab][1])
+    if sort == "due":
+        complaints = complaints.order_by("due_at", "-created_at", "-id")
+    elif sort == "oldest":
+        complaints = complaints.order_by("created_at", "id")
+    elif sort == "severity":
+        complaints = complaints.annotate(
+            severity_rank=Case(
+                When(severity="High", then=Value(1)),
+                When(severity="Medium", then=Value(2)),
+                When(severity="Low", then=Value(3)),
+                default=Value(4),
+                output_field=IntegerField(),
+            )
+        ).order_by("severity_rank", "-created_at", "-id")
+    else:
+        complaints = complaints.order_by("-created_at", "-id")
     resolved = base.filter(resolved_at__isnull=False)
     stats = {
         "active": base.filter(status__in=[C.ASSIGNED, C.IN_PROGRESS, C.REOPENED]).count(),
@@ -766,7 +794,13 @@ def authority_dashboard(request):
         "rating": Feedback.objects.filter(complaint__assigned_authority=authority).aggregate(avg=Avg("rating"))["avg"],
     }
     return render(request, "main/authority/dashboard.html", {
-        "authority": authority, "tabs": tabs, "active_tab": tab, "complaints": complaints, "stats": stats,
+        "authority": authority,
+        "tabs": tabs,
+        "active_tab": tab,
+        "active_sort": sort,
+        "sort_options": OFFICER_SORT_OPTIONS,
+        "complaints": complaints,
+        "stats": stats,
     })
 
 
