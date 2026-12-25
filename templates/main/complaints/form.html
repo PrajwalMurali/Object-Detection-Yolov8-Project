@@ -94,7 +94,9 @@
     document.addEventListener("DOMContentLoaded", () => {
         const formEl = document.querySelector("form");
         const submitBtn = document.getElementById("submit-ai-btn");
-        if (formEl && submitBtn) {
+        if (formEl && submitBtn && window.bindCompressedPhotoForm) {
+            window.bindCompressedPhotoForm(formEl, submitBtn, "AI Analyzing Road Image & Auto-Assigning...");
+        } else if (formEl && submitBtn) {
             formEl.addEventListener("submit", () => {
                 submitBtn.disabled = true;
                 submitBtn.textContent = "AI Analyzing Road Image & Auto-Assigning...";
