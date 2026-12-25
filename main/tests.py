@@ -473,3 +473,71 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         # Severity sort puts High before Medium
         sev_items = list(self.client.get(reverse("authority_dashboard"), {"sort": "severity"}).context["complaints"])
         self.assertEqual([c.pk for c in sev_items[:2]], [older.pk, newer.pk])
+
+    def test_single_page_pdf_embeds_storage_images_without_path(self):
+        import re
+        from types import SimpleNamespace
+        from main.models import StatusUpdate
+        from main.pdf_utils import build_complaint_pdf
+
+        citizen = User.objects.get(username="citizen")
+        cat = DamageCategory.objects.get(name="Pothole")
+        ward = Ward.objects.first()
+        gba = Authority.objects.get(code="GBA")
+        c = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="1st Cross Road",
+            landmark="St. Joseph's Indian High School",
+            latitude=12.971600,
+            longitude=77.594600,
+            description="Citizen reported road damage on 1st Cross Road (City Road).",
+            severity="High",
+            status=Complaint.RESOLVED,
+            assigned_authority=gba,
+            is_analyzed=True,
+            detected_damage_type="Pothole",
+            severity_score=65.7,
+            severity_label="High",
+            ai_confidence=0.93,
+            detected_cause="Severe pothole / deep asphalt deterioration.",
+            model_version="RoadVision AI v4.0",
+            photo=make_test_image("before.png"),
+            ai_annotated_photo=make_test_image("ai_proof.png"),
+            resolution_photo=make_test_image("after.png"),
+        )
+        for i in range(6):
+            StatusUpdate.objects.create(
+                complaint=c,
+                actor=citizen,
+                from_status=Complaint.IN_PROGRESS if i else "",
+                to_status=Complaint.RESOLVED if i == 5 else Complaint.IN_PROGRESS,
+                remark=f"Status update {i + 1} for PDF proof verification.",
+            )
+
+        # Simulate Cloudinary storage (no .path attribute, only .open("rb"))
+        def _fake_cloudinary_field(raw_bytes):
+            return SimpleNamespace(
+                open=lambda mode="rb": BytesIO(raw_bytes),
+                url="https://res.cloudinary.com/demo/image/upload/sample.jpg",
+            )
+
+        def _colored_png(rgb):
+            b = BytesIO()
+            Image.new("RGB", (60, 40), color=rgb).save(b, format="PNG")
+            return b.getvalue()
+
+        c.photo = _fake_cloudinary_field(_colored_png((220, 40, 40)))
+        c.ai_annotated_photo = _fake_cloudinary_field(_colored_png((40, 180, 70)))
+        c.resolution_photo = _fake_cloudinary_field(_colored_png((40, 90, 220)))
+
+        pdf_bytes = build_complaint_pdf(c).read()
+        self.assertTrue(pdf_bytes.startswith(b"%PDF"))
+        # Must fit on a single page
+        pages = re.findall(rb"/Type\s*/Page(?!s)\b", pdf_bytes)
+        self.assertEqual(len(pages), 1)
+        # Must embed all 3 image XObjects
+        images = re.findall(rb"/Subtype\s*/Image\b", pdf_bytes)
+        self.assertEqual(len(images), 3)
