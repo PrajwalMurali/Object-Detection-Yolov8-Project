@@ -1,5 +1,7 @@
 from io import BytesIO
 
+from unittest.mock import patch
+
 import cv2
 import numpy as np
 from django.contrib.auth import get_user_model
@@ -358,3 +360,55 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         self.assertEqual(c.status, Complaint.ASSIGNED)
         self.assertEqual(c.assigned_authority.code, "GBA")
         self.assertTrue(c.is_notified)
+
+    def test_health_check_and_resolve_ai_edge_cases(self):
+        health = self.client.get(reverse("health_check"))
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json(), {"status": "ok"})
+
+        citizen = User.objects.get(username="citizen")
+        cat = DamageCategory.objects.get(name="Pothole")
+        ward = Ward.objects.first()
+        gba = Authority.objects.get(code="GBA")
+        c = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="Resolve Edge Road",
+            latitude=12.971600,
+            longitude=77.594600,
+            description="Testing AI repair verification edge cases.",
+            severity="High",
+            status=Complaint.IN_PROGRESS,
+            assigned_authority=gba,
+        )
+
+        self.client.login(username="gba", password="gba123")
+        with patch("main.views.verify_road_repair", return_value={
+            "is_repaired": False,
+            "model_version": "test-ai",
+            "detected_damage_type": "Pothole",
+            "severity_score": 78.0,
+            "box_count": 1,
+            "max_confidence": 0.88,
+            "message": "Pothole still visible.",
+        }):
+            res_fail = self.client.post(reverse("complaint_resolve", args=[c.pk]), {
+                "remark": "Attempted patch",
+                "resolution_photo": make_test_image("still_broken.png"),
+            }, follow=True)
+        self.assertRedirects(res_fail, reverse("complaint_detail", args=[c.pk]))
+        c.refresh_from_db()
+        self.assertEqual(c.status, Complaint.IN_PROGRESS)
+        self.assertContains(res_fail, "AI Repair Check Failed")
+
+        with patch("main.views.verify_road_repair", side_effect=RuntimeError("corrupt mobile image")):
+            res_fallback = self.client.post(reverse("complaint_resolve", args=[c.pk]), {
+                "remark": "Completed asphalt repair",
+                "resolution_photo": make_test_image("mobile_fallback.png"),
+            }, follow=True)
+        self.assertRedirects(res_fallback, reverse("complaint_detail", args=[c.pk]))
+        c.refresh_from_db()
+        self.assertEqual(c.status, Complaint.RESOLVED)
+        self.assertContains(res_fallback, "AI Verified Repaired")
