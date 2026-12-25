@@ -170,3 +170,88 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+// 9. Shared client-side compression for oversized mobile camera uploads
+window.compressImageIfLarge = (file, maxBytes = 1200000, maxDim = 1600) =>
+    new Promise((resolve) => {
+        if (!file || file.size <= maxBytes || !window.DataTransfer) {
+            resolve(file);
+            return;
+        }
+        const img = new Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+            URL.revokeObjectURL(objUrl);
+            try {
+                let { width, height } = img;
+                if (Math.max(width, height) > maxDim) {
+                    const scale = maxDim / Math.max(width, height);
+                    width = Math.round(width * scale);
+                    height = Math.round(height * scale);
+                }
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext("2d");
+                if (!ctx) {
+                    resolve(file);
+                    return;
+                }
+                ctx.drawImage(img, 0, 0, width, height);
+                canvas.toBlob(
+                    (blob) => {
+                        if (!blob) {
+                            resolve(file);
+                            return;
+                        }
+                        const baseName = (file.name || "upload").replace(/\.[^.]+$/, "");
+                        resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+                    },
+                    "image/jpeg",
+                    0.85
+                );
+            } catch (_) {
+                resolve(file);
+            }
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objUrl);
+            resolve(file);
+        };
+        img.src = objUrl;
+    });
+
+window.bindCompressedPhotoForm = (formEl, submitBtn, loadingText) => {
+    if (!formEl || !submitBtn) return;
+    const photoInput = formEl.querySelector('input[type="file"]');
+    let isSubmitting = false;
+
+    formEl.addEventListener("submit", async (e) => {
+        if (isSubmitting) {
+            e.preventDefault();
+            return;
+        }
+        const file = photoInput && photoInput.files && photoInput.files[0];
+        if (file && file.size > 1200000 && window.DataTransfer && window.compressImageIfLarge) {
+            e.preventDefault();
+            isSubmitting = true;
+            submitBtn.disabled = true;
+            submitBtn.textContent = loadingText;
+            try {
+                const compressed = await window.compressImageIfLarge(file);
+                if (compressed && compressed !== file) {
+                    const dt = new DataTransfer();
+                    dt.items.add(compressed);
+                    photoInput.files = dt.files;
+                }
+            } catch (_) {
+                // Fall back to original file
+            }
+            formEl.submit();
+            return;
+        }
+        isSubmitting = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = loadingText;
+    });
+};
+
