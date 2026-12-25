@@ -3,6 +3,7 @@ services:
     name: road-damage-analytics
     env: python
     plan: free
+    healthCheckPath: /health/
     buildCommand: bash build.sh
     startCommand: gunicorn roadportal.wsgi:application --workers 1 --threads 4 --timeout 120 --max-requests 200 --max-requests-jitter 20
     envVars:

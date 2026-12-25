@@ -5,6 +5,7 @@ from . import views
 
 urlpatterns = [
     # Public
+    path("health/", views.health_check, name="health_check"),
     path("", views.landing, name="landing"),
     path("track/", views.track_ticket, name="track_ticket"),
     path("map/", views.public_map, name="public_map"),
