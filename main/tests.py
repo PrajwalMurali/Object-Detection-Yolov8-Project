@@ -412,3 +412,64 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         c.refresh_from_db()
         self.assertEqual(c.status, Complaint.RESOLVED)
         self.assertContains(res_fallback, "AI Verified Repaired")
+
+    def test_authority_queue_sorting_and_login_popup_order(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        citizen = User.objects.get(username="citizen")
+        cat = DamageCategory.objects.get(name="Pothole")
+        ward = Ward.objects.first()
+        gba = Authority.objects.get(code="GBA")
+        now = timezone.now()
+
+        older = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="Older Queue Road",
+            latitude=12.971600,
+            longitude=77.594600,
+            description="Older complaint due sooner.",
+            severity="High",
+            status=Complaint.ASSIGNED,
+            assigned_authority=gba,
+            created_at=now - timedelta(days=5),
+            due_at=now - timedelta(days=3),
+        )
+        newer = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="Newest Queue Road",
+            latitude=12.971700,
+            longitude=77.594700,
+            description="Most recent complaint due later.",
+            severity="Medium",
+            status=Complaint.ASSIGNED,
+            assigned_authority=gba,
+            created_at=now - timedelta(hours=1),
+            due_at=now + timedelta(days=2),
+        )
+
+        # Login popup should show newest complaint first
+        login_res = self.client.post(
+            reverse("login"), {"username": "gba", "password": "gba123"}, follow=True
+        )
+        self.assertEqual(login_res.status_code, 200)
+        body = login_res.content.decode()
+        self.assertLess(body.index(newer.ticket_id), body.index(older.ticket_id))
+
+        # Default authority dashboard sort is newest first
+        default_items = list(self.client.get(reverse("authority_dashboard")).context["complaints"])
+        self.assertEqual([c.pk for c in default_items[:2]], [newer.pk, older.pk])
+
+        # Queue sort (due soonest) puts older complaint first
+        due_items = list(self.client.get(reverse("authority_dashboard"), {"sort": "due"}).context["complaints"])
+        self.assertEqual([c.pk for c in due_items[:2]], [older.pk, newer.pk])
+
+        # Severity sort puts High before Medium
+        sev_items = list(self.client.get(reverse("authority_dashboard"), {"sort": "severity"}).context["complaints"])
+        self.assertEqual([c.pk for c in sev_items[:2]], [older.pk, newer.pk])
