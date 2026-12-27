@@ -75,10 +75,12 @@ if os.environ.get("DATABASE_URL", "").startswith(("postgres://", "postgresql://"
     DATABASES = {
         "default": dj_database_url.config(
             default=os.environ["DATABASE_URL"],
-            conn_max_age=600,
+            conn_max_age=0,
+            conn_health_checks=True,
             ssl_require=True,
         )
     }
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 else:
     DATABASES = {
         "default": {
