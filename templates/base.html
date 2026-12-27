@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2">
     {% block extra_head %}{% endblock %}
     <script src="{% static 'js/app.js' %}" defer></script>
 </head>
@@ -48,7 +48,7 @@
                         <li><a href="{% url 'complaint_create' %}" class="{% if '/complaints/new/' in request.path %}active{% endif %}">Raise Complaint</a></li>
                     {% elif role == 'super_admin' %}
                         <li>
-                            <a href="{% url 'control_dashboard' %}" class="{% if request.path == '/control/' %}active{% endif %}">
+                            <a href="{% url 'control_dashboard' %}" class="nav-link-alert {% if request.path == '/control/' %}active{% endif %}">
                                 Control Room{% if control_alert_count %}<span class="nav-alert-dot" title="{{ control_alert_count }} complaint(s) need assignment" aria-label="{{ control_alert_count }} complaint(s) need assignment"></span>{% endif %}
                             </a>
                         </li>

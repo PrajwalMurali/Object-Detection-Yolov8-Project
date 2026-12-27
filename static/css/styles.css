@@ -1445,13 +1445,18 @@ label {
     }
 }
 
+.nav-link-alert {
+    position: relative;
+}
+
 .nav-alert-dot {
-    display: inline-block;
+    position: absolute;
+    top: 4px;
+    right: 4px;
     width: 9px;
     height: 9px;
-    margin-left: 6px;
     border-radius: 50%;
     background: #ef4444;
-    vertical-align: middle;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+    border: 2px solid #ffffff;
+    pointer-events: none;
 }
