@@ -194,6 +194,7 @@
             {% csrf_token %}
             <h4>Mark Resolved (After-Repair Photo Required)</h4>
             {{ resolve_form.as_p }}
+            <div id="resolve-photo-preview" style="display:none; margin-top:8px;"></div>
             <button type="submit" id="resolve-submit-btn" class="button btn-success" style="margin-top:10px;">Submit Resolution</button>
         </form>
     </div>
@@ -313,6 +314,11 @@
         const resolveBtn = document.getElementById("resolve-submit-btn");
         if (resolveForm && resolveBtn && window.bindCompressedPhotoForm) {
             window.bindCompressedPhotoForm(resolveForm, resolveBtn, "AI Verifying Repair Photo...");
+        }
+        const resolvePhotoInput = document.getElementById("id_resolution_photo");
+        const resolvePhotoPreview = document.getElementById("resolve-photo-preview");
+        if (resolvePhotoInput && resolvePhotoPreview && window.bindPhotoPreview) {
+            window.bindPhotoPreview(resolvePhotoInput, resolvePhotoPreview);
         }
     });
 </script>
