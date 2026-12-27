@@ -631,6 +631,13 @@ def verify_road_repair(image_path: str | Path) -> dict[str, Any]:
             "message": "No image available for verification.",
         }
 
+    # Check whether a trained YOLOv8 model (.pt or .onnx) is available
+    yolo_path = getattr(settings, "YOLO_MODEL_PATH", None) or os.environ.get("YOLO_MODEL_PATH")
+    onnx_path = getattr(settings, "YOLO_ONNX_PATH", None) or os.environ.get("YOLO_ONNX_PATH")
+    has_yolo_model = bool(
+        (yolo_path and Path(yolo_path).is_file()) or (onnx_path and Path(onnx_path).is_file())
+    )
+
     # 1. Primary check via YOLOv8 (.pt or .onnx)
     yolo_res = _try_yolo_inference(path_str) or _try_onnx_inference(path_str)
     if yolo_res is not None:
@@ -649,12 +656,35 @@ def verify_road_repair(image_path: str | Path) -> dict[str, Any]:
                     f"region(s) (confidence {int(round(max_conf * 100))}%)."
                 ),
             }
+        return {
+            "is_repaired": True,
+            "model_version": yolo_res.model_version,
+            "detected_damage_type": "No Damage",
+            "severity_score": 0.0,
+            "box_count": 0,
+            "max_confidence": 0.0,
+            "message": "Road verified repaired — no potholes or surface damage detected.",
+        }
 
-    # 2. Secondary OpenCV check for clear residual potholes or severe cracking
+    # If a trained YOLOv8 model is installed and returned no detections, trust it
+    # instead of letting the OpenCV shadow/texture heuristic trigger false positives.
+    if has_yolo_model:
+        model_label = "yolov8-road-v1.0" if (yolo_path and Path(yolo_path).is_file()) else "yolov8-onnx-v1.0"
+        return {
+            "is_repaired": True,
+            "model_version": model_label,
+            "detected_damage_type": "No Damage",
+            "severity_score": 0.0,
+            "box_count": 0,
+            "max_confidence": 0.0,
+            "message": "Road verified repaired — no potholes or surface damage detected.",
+        }
+
+    # 2. Fallback OpenCV check (only when no trained YOLOv8 model is present)
     image = cv2.imread(path_str)
     if image is not None:
         cv_res = _detect_with_opencv(image)
-        if cv_res.detected_damage_type == "Pothole" and len(cv_res.detections) >= 1 and cv_res.severity_score >= 28.0:
+        if cv_res.detected_damage_type == "Pothole" and len(cv_res.detections) >= 2 and cv_res.severity_score >= 65.0:
             max_conf = max(float(d.get("confidence", 0.0)) for d in cv_res.detections)
             return {
                 "is_repaired": False,
@@ -671,7 +701,7 @@ def verify_road_repair(image_path: str | Path) -> dict[str, Any]:
 
     return {
         "is_repaired": True,
-        "model_version": yolo_res.model_version if yolo_res else "RoadVision AI v4.0",
+        "model_version": "RoadVision AI v4.0",
         "detected_damage_type": "No Damage",
         "severity_score": 0.0,
         "box_count": 0,
