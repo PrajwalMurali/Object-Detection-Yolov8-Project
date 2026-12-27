@@ -365,6 +365,7 @@ def my_complaints(request):
         open=Count("id", filter=Q(status__in=C.OPEN_STATUSES), distinct=True),
         resolved=Count("id", filter=Q(status__in=[C.RESOLVED, C.CLOSED]), distinct=True),
     )
+    complaints, active_sort = sort_complaints_queryset(complaints, request.GET.get("sort", "newest"))
     profile = get_profile(request.user)
     profile_form = UserProfileForm(initial={
         "full_name": request.user.first_name or request.user.username,
@@ -378,6 +379,8 @@ def my_complaints(request):
         {
             "complaints": complaints,
             "counts": counts,
+            "active_sort": active_sort,
+            "sort_options": COMPLAINT_SORT_OPTIONS,
             "user_profile": profile,
             "profile_form": profile_form,
         },
