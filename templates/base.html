@@ -49,7 +49,7 @@
                     {% elif role == 'super_admin' %}
                         <li>
                             <a href="{% url 'control_dashboard' %}" class="{% if request.path == '/control/' %}active{% endif %}">
-                                Control Room{% if control_alert_count %}<span class="nav-alert-badge" title="{{ control_alert_count }} complaint(s) need assignment">{{ control_alert_count }}</span>{% endif %}
+                                Control Room{% if control_alert_count %}<span class="nav-alert-dot" title="{{ control_alert_count }} complaint(s) need assignment" aria-label="{{ control_alert_count }} complaint(s) need assignment"></span>{% endif %}
                             </a>
                         </li>
                         <li><a href="{% url 'control_complaints' %}" class="{% if '/control/complaints/' in request.path %}active{% endif %}">All Complaints</a></li>

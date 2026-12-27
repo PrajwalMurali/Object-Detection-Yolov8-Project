@@ -598,7 +598,7 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         ctrl_sev = list(self.client.get(reverse("control_complaints"), {"sort": "severity"}).context["page"])
         self.assertEqual([c.pk for c in ctrl_sev[:2]], [c_old.pk, c_new.pk])
 
-        # Super Admin navbar shows red notification badge for new/unassigned complaints
+        # Super Admin navbar shows red notification dot for new/unassigned complaints
         ctrl_page = self.client.get(reverse("control_dashboard"))
-        self.assertContains(ctrl_page, 'class="nav-alert-badge"')
+        self.assertContains(ctrl_page, 'class="nav-alert-dot"')
         self.assertEqual(ctrl_page.context["control_alert_count"], 2)
