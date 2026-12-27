@@ -47,7 +47,11 @@
                         <li><a href="{% url 'my_complaints' %}" class="{% if '/my-complaints/' in request.path %}active{% endif %}">My Complaints</a></li>
                         <li><a href="{% url 'complaint_create' %}" class="{% if '/complaints/new/' in request.path %}active{% endif %}">Raise Complaint</a></li>
                     {% elif role == 'super_admin' %}
-                        <li><a href="{% url 'control_dashboard' %}" class="{% if request.path == '/control/' %}active{% endif %}">Control Room</a></li>
+                        <li>
+                            <a href="{% url 'control_dashboard' %}" class="{% if request.path == '/control/' %}active{% endif %}">
+                                Control Room{% if control_alert_count %}<span class="nav-alert-badge" title="{{ control_alert_count }} complaint(s) need assignment">{{ control_alert_count }}</span>{% endif %}
+                            </a>
+                        </li>
                         <li><a href="{% url 'control_complaints' %}" class="{% if '/control/complaints/' in request.path %}active{% endif %}">All Complaints</a></li>
                         <li><a href="{% url 'officer_accounts' %}" class="{% if '/control/officers/' in request.path %}active{% endif %}">Officers</a></li>
                         <li><a href="{% url 'master_list' 'authorities' %}" class="{% if '/control/master/' in request.path %}active{% endif %}">Master Data</a></li>

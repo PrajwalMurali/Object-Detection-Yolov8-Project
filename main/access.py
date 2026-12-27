@@ -3,9 +3,10 @@ from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.views import redirect_to_login
+from django.db.models import Q
 from django.shortcuts import redirect
 
-from .models import UserProfile
+from .models import Complaint, UserProfile
 
 
 def get_profile(user):
@@ -63,11 +64,18 @@ def user_role(request):
     login_popup = None
     if profile is not None and request.method == "GET":
         login_popup = request.session.pop("login_popup", None)
+    control_alert_count = 0
+    if profile is not None and profile.role == UserProfile.ROLE_SUPER_ADMIN:
+        control_alert_count = Complaint.objects.filter(
+            Q(status__in=[Complaint.SUBMITTED, Complaint.RETURNED])
+            | Q(assigned_authority__isnull=True, status__in=Complaint.OPEN_STATUSES)
+        ).distinct().count()
     return {
         "role": profile.role if profile else None,
         "user_authority": profile.authority if profile else None,
         "user_profile": profile,
         "nav_profile_form": nav_profile_form,
         "login_popup": login_popup,
+        "control_alert_count": control_alert_count,
     }
 
