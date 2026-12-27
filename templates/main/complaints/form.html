@@ -56,6 +56,7 @@
             <div>
                 <label for="{{ form.photo.id_for_label }}">Road Damage Photo (Required for AI Inspection)</label>
                 {{ form.photo }}
+                <div id="citizen-photo-preview" style="display:none; margin-top:8px;"></div>
                 {% if complaint and complaint.photo %}
                 <small>Current photo: <a href="{{ complaint.photo.url }}" target="_blank">View</a></small>
                 {% endif %}
@@ -101,6 +102,11 @@
                 submitBtn.disabled = true;
                 submitBtn.textContent = "AI Analyzing Road Image & Auto-Assigning...";
             });
+        }
+        const photoInput = document.getElementById("id_photo");
+        const photoPreview = document.getElementById("citizen-photo-preview");
+        if (photoInput && photoPreview && window.bindPhotoPreview) {
+            window.bindPhotoPreview(photoInput, photoPreview);
         }
         const latInput = document.getElementById("id_latitude");
         const lngInput = document.getElementById("id_longitude");

@@ -255,3 +255,32 @@ window.bindCompressedPhotoForm = (formEl, submitBtn, loadingText) => {
     });
 };
 
+// 10. Shared live image preview for photo upload inputs
+window.bindPhotoPreview = (inputEl, previewContainer) => {
+    if (!inputEl || !previewContainer) return;
+    inputEl.addEventListener("change", () => {
+        const file = inputEl.files && inputEl.files[0];
+        if (!file || !file.type.startsWith("image/")) {
+            previewContainer.style.display = "none";
+            previewContainer.innerHTML = "";
+            return;
+        }
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        const objUrl = URL.createObjectURL(file);
+        const img = document.createElement("img");
+        img.src = objUrl;
+        img.alt = "Selected photo preview";
+        img.style.cssText = "width:100%; max-height:200px; object-fit:contain; border-radius:8px; background:#0f172a; display:block;";
+        img.onload = () => URL.revokeObjectURL(objUrl);
+
+        const meta = document.createElement("small");
+        meta.style.cssText = "display:block; margin-top:4px; color:var(--muted);";
+        meta.textContent = `${file.name} (${sizeMb} MB)${file.size > 1200000 ? " · Will optimize before upload" : ""}`;
+
+        previewContainer.innerHTML = "";
+        previewContainer.appendChild(img);
+        previewContainer.appendChild(meta);
+        previewContainer.style.display = "block";
+    });
+};
+
