@@ -204,26 +204,27 @@
 </section>
 {% endif %}
 
-{% if is_owner and complaint.status in 'Resolved,Closed' or feedback %}
+{% if feedback or is_owner and complaint.status == 'Resolved' or is_owner and complaint.status == 'Closed' %}
 <section class="card">
     <h3>Citizen Feedback</h3>
     {% if feedback %}
     <p><strong>Rating:</strong> {{ feedback.rating }} / 5 &mdash; {{ feedback.comment|default:"No comment" }}</p>
-    {% elif is_owner and complaint.status == 'Resolved' %}
+    {% elif is_owner and complaint.status == 'Resolved' or is_owner and complaint.status == 'Closed' %}
     <div class="dashboard-grid">
         <form method="post" action="{% url 'complaint_feedback' complaint.pk %}">
             {% csrf_token %}
-            <h4>Confirm Repair &amp; Rate</h4>
+            <h4>{% if complaint.status == 'Resolved' %}Confirm Repair &amp; Rate{% else %}Rate the Repair{% endif %}</h4>
             {{ feedback_form.as_p }}
-            <button type="submit" class="button btn-success" style="margin-top:10px;">Submit Feedback &amp;
-                Close</button>
+            <button type="submit" class="button btn-success" style="margin-top:10px;">{% if complaint.status == 'Resolved' %}Submit Feedback &amp; Close{% else %}Submit Feedback{% endif %}</button>
         </form>
+        {% if complaint.status == 'Resolved' %}
         <form method="post" action="{% url 'complaint_reopen' complaint.pk %}">
             {% csrf_token %}
             <h4>Issue Not Fixed? Reopen</h4>
             {{ remark_form.as_p }}
             <button type="submit" class="button btn-danger" style="margin-top:10px;">Reopen Complaint</button>
         </form>
+        {% endif %}
     </div>
     {% endif %}
 </section>

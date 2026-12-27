@@ -605,3 +605,25 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         ctrl_page = self.client.get(reverse("control_dashboard"))
         self.assertContains(ctrl_page, 'class="nav-alert-dot"')
         self.assertEqual(ctrl_page.context["control_alert_count"], 2)
+
+    def test_feedback_form_renders_on_closed_complaint_without_feedback(self):
+        citizen = User.objects.get(username="citizen")
+        cat = DamageCategory.objects.get(name="Pothole")
+        ward = Ward.objects.first()
+        c = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="Closed Feedback Road",
+            latitude=12.971600,
+            longitude=77.594600,
+            description="Closed by admin before citizen rated.",
+            severity="Medium",
+            status=Complaint.CLOSED,
+        )
+        self.client.login(username="citizen", password="citizen123")
+        detail = self.client.get(reverse("complaint_detail", args=[c.pk]))
+        self.assertContains(detail, "Rate the Repair")
+        self.assertContains(detail, reverse("complaint_feedback", args=[c.pk]))
+        self.assertNotContains(detail, reverse("complaint_reopen", args=[c.pk]))
