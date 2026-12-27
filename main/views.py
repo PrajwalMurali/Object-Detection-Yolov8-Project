@@ -45,6 +45,39 @@ def suggest_authority(category, road_type):
     return rule.authority if rule else None
 
 
+COMPLAINT_SORT_OPTIONS = [
+    ("newest", "Most Recent"),
+    ("due", "Due Soonest (Queue)"),
+    ("severity", "Severity (High to Low)"),
+    ("oldest", "Oldest First"),
+]
+
+
+def sort_complaints_queryset(qs, sort_key):
+    """Apply consistent complaint sorting across dashboards."""
+    valid_sorts = {key for key, _ in COMPLAINT_SORT_OPTIONS}
+    if sort_key not in valid_sorts:
+        sort_key = "newest"
+    if sort_key == "due":
+        return qs.order_by("due_at", "-created_at", "-id"), sort_key
+    if sort_key == "oldest":
+        return qs.order_by("created_at", "id"), sort_key
+    if sort_key == "severity":
+        return (
+            qs.annotate(
+                severity_rank=Case(
+                    When(severity="High", then=Value(1)),
+                    When(severity="Medium", then=Value(2)),
+                    When(severity="Low", then=Value(3)),
+                    default=Value(4),
+                    output_field=IntegerField(),
+                )
+            ).order_by("severity_rank", "-created_at", "-id"),
+            sort_key,
+        )
+    return qs.order_by("-created_at", "-id"), sort_key
+
+
 def complaint_queryset():
     return Complaint.objects.select_related(
         "citizen", "category", "ward", "assigned_authority", "suggested_authority"
@@ -608,11 +641,16 @@ def control_complaints(request):
             qs = qs.filter(category=data["category"])
         if data.get("severity"):
             qs = qs.filter(severity=data["severity"])
-    page = Paginator(qs.order_by("-created_at"), 12).get_page(request.GET.get("page"))
+    qs, active_sort = sort_complaints_queryset(qs, request.GET.get("sort", "newest"))
+    page = Paginator(qs, 12).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)
     return render(request, "main/control/complaints.html", {
-        "filter_form": form, "page": page, "querystring": params.urlencode(),
+        "filter_form": form,
+        "page": page,
+        "querystring": params.urlencode(),
+        "active_sort": active_sort,
+        "sort_options": COMPLAINT_SORT_OPTIONS,
     })
 
 
@@ -745,14 +783,6 @@ OFFICER_TABS = OrderedDict([
 ])
 
 
-OFFICER_SORT_OPTIONS = [
-    ("newest", "Most Recent"),
-    ("due", "Due Soonest (Queue)"),
-    ("severity", "Severity (High to Low)"),
-    ("oldest", "Oldest First"),
-]
-
-
 @officer_required
 def authority_dashboard(request):
     authority = get_profile(request.user).authority
@@ -761,31 +791,14 @@ def authority_dashboard(request):
     tab = request.GET.get("tab", "new")
     if tab not in OFFICER_TABS:
         tab = "new"
-    sort = request.GET.get("sort", "newest")
-    valid_sorts = {key for key, _ in OFFICER_SORT_OPTIONS}
-    if sort not in valid_sorts:
-        sort = "newest"
     tabs = [
         {"key": key, "label": label, "count": base.filter(status__in=statuses).count()}
         for key, (label, statuses) in OFFICER_TABS.items()
     ]
-    complaints = base.filter(status__in=OFFICER_TABS[tab][1])
-    if sort == "due":
-        complaints = complaints.order_by("due_at", "-created_at", "-id")
-    elif sort == "oldest":
-        complaints = complaints.order_by("created_at", "id")
-    elif sort == "severity":
-        complaints = complaints.annotate(
-            severity_rank=Case(
-                When(severity="High", then=Value(1)),
-                When(severity="Medium", then=Value(2)),
-                When(severity="Low", then=Value(3)),
-                default=Value(4),
-                output_field=IntegerField(),
-            )
-        ).order_by("severity_rank", "-created_at", "-id")
-    else:
-        complaints = complaints.order_by("-created_at", "-id")
+    complaints, sort = sort_complaints_queryset(
+        base.filter(status__in=OFFICER_TABS[tab][1]),
+        request.GET.get("sort", "newest"),
+    )
     resolved = base.filter(resolved_at__isnull=False)
     stats = {
         "active": base.filter(status__in=[C.ASSIGNED, C.IN_PROGRESS, C.REOPENED]).count(),
@@ -798,7 +811,7 @@ def authority_dashboard(request):
         "tabs": tabs,
         "active_tab": tab,
         "active_sort": sort,
-        "sort_options": OFFICER_SORT_OPTIONS,
+        "sort_options": COMPLAINT_SORT_OPTIONS,
         "complaints": complaints,
         "stats": stats,
     })
