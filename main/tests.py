@@ -462,8 +462,11 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         body = login_res.content.decode()
         self.assertLess(body.index(newer.ticket_id), body.index(older.ticket_id))
 
-        # Default authority dashboard sort is newest first
-        default_items = list(self.client.get(reverse("authority_dashboard")).context["complaints"])
+        # Default authority dashboard sort is newest first (and shows red dot for pending work)
+        auth_res = self.client.get(reverse("authority_dashboard"))
+        self.assertContains(auth_res, 'class="nav-alert-dot"')
+        self.assertEqual(auth_res.context["officer_alert_count"], 2)
+        default_items = list(auth_res.context["complaints"])
         self.assertEqual([c.pk for c in default_items[:2]], [newer.pk, older.pk])
 
         # Queue sort (due soonest) puts older complaint first

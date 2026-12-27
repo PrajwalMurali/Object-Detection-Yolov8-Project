@@ -57,7 +57,11 @@
                         <li><a href="{% url 'master_list' 'authorities' %}" class="{% if '/control/master/' in request.path %}active{% endif %}">Master Data</a></li>
                         <li><a href="{% url 'analytics' %}" class="{% if '/analytics/' in request.path %}active{% endif %}">Analytics</a></li>
                     {% elif role == 'officer' %}
-                        <li><a href="{% url 'authority_dashboard' %}" class="{% if '/authority/' in request.path %}active{% endif %}">{{ user_authority.code }} Queue</a></li>
+                        <li>
+                            <a href="{% url 'authority_dashboard' %}" class="nav-link-alert {% if '/authority/' in request.path %}active{% endif %}">
+                                {{ user_authority.code }} Queue{% if officer_alert_count %}<span class="nav-alert-dot" title="{{ officer_alert_count }} complaint(s) awaiting action" aria-label="{{ officer_alert_count }} complaint(s) awaiting action"></span>{% endif %}
+                            </a>
+                        </li>
                         <li><a href="{% url 'analytics' %}" class="{% if '/analytics/' in request.path %}active{% endif %}">Analytics</a></li>
                     {% endif %}
                 {% else %}

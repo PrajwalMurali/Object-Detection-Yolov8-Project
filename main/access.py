@@ -65,11 +65,17 @@ def user_role(request):
     if profile is not None and request.method == "GET":
         login_popup = request.session.pop("login_popup", None)
     control_alert_count = 0
+    officer_alert_count = 0
     if profile is not None and profile.role == UserProfile.ROLE_SUPER_ADMIN:
         control_alert_count = Complaint.objects.filter(
             Q(status__in=[Complaint.SUBMITTED, Complaint.RETURNED])
             | Q(assigned_authority__isnull=True, status__in=Complaint.OPEN_STATUSES)
         ).distinct().count()
+    elif profile is not None and profile.role == UserProfile.ROLE_OFFICER and profile.authority:
+        officer_alert_count = Complaint.objects.filter(
+            assigned_authority=profile.authority,
+            status__in=[Complaint.ASSIGNED, Complaint.REOPENED],
+        ).count()
     return {
         "role": profile.role if profile else None,
         "user_authority": profile.authority if profile else None,
@@ -77,5 +83,6 @@ def user_role(request):
         "nav_profile_form": nav_profile_form,
         "login_popup": login_popup,
         "control_alert_count": control_alert_count,
+        "officer_alert_count": officer_alert_count,
     }
 
