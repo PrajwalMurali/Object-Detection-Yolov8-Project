@@ -541,3 +541,59 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         # Must embed all 3 image XObjects
         images = re.findall(rb"/Subtype\s*/Image\b", pdf_bytes)
         self.assertEqual(len(images), 3)
+
+    def test_control_and_citizen_complaint_sorting(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        citizen = User.objects.get(username="citizen")
+        cat = DamageCategory.objects.get(name="Pothole")
+        ward = Ward.objects.first()
+        now = timezone.now()
+
+        c_old = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="Old Sort Street",
+            latitude=12.971600,
+            longitude=77.594600,
+            description="Older complaint with High severity.",
+            severity="High",
+            status=Complaint.SUBMITTED,
+            created_at=now - timedelta(days=4),
+            due_at=now - timedelta(days=2),
+        )
+        c_new = Complaint.objects.create(
+            citizen=citizen,
+            category=cat,
+            ward=ward,
+            road_type=ROAD_CITY,
+            road_name="New Sort Street",
+            latitude=12.971800,
+            longitude=77.594800,
+            description="Newer complaint with Low severity.",
+            severity="Low",
+            status=Complaint.SUBMITTED,
+            created_at=now - timedelta(minutes=15),
+            due_at=now + timedelta(days=10),
+        )
+
+        # Citizen my_complaints sorting
+        self.client.login(username="citizen", password="citizen123")
+        my_default = list(self.client.get(reverse("my_complaints")).context["complaints"])
+        self.assertEqual([c.pk for c in my_default[:2]], [c_new.pk, c_old.pk])
+        my_oldest = list(self.client.get(reverse("my_complaints"), {"sort": "oldest"}).context["complaints"])
+        self.assertEqual([c.pk for c in my_oldest[:2]], [c_old.pk, c_new.pk])
+        my_sev = list(self.client.get(reverse("my_complaints"), {"sort": "severity"}).context["complaints"])
+        self.assertEqual([c.pk for c in my_sev[:2]], [c_old.pk, c_new.pk])
+
+        # Super Admin control_complaints sorting
+        self.client.login(username="admin", password="admin123")
+        ctrl_default = list(self.client.get(reverse("control_complaints")).context["page"])
+        self.assertEqual([c.pk for c in ctrl_default[:2]], [c_new.pk, c_old.pk])
+        ctrl_due = list(self.client.get(reverse("control_complaints"), {"sort": "due"}).context["page"])
+        self.assertEqual([c.pk for c in ctrl_due[:2]], [c_old.pk, c_new.pk])
+        ctrl_sev = list(self.client.get(reverse("control_complaints"), {"sort": "severity"}).context["page"])
+        self.assertEqual([c.pk for c in ctrl_sev[:2]], [c_old.pk, c_new.pk])
