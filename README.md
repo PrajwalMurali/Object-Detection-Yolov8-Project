@@ -49,4 +49,4 @@ Open `http://127.0.0.1:8000/`.
 ## DBMS & SQL Evidence
 - ER diagram, relational schema, and 1NF–3NF normalization: [`docs/DBMS_DESIGN.md`](docs/DBMS_DESIGN.md)
 - 12+ SQL queries for DB Browser for SQLite (`db.sqlite3`): [`docs/queries.sql`](docs/queries.sql)
-- Project report & viva preparation: [`docs/PROJECT_REPORT_AND_VIVA.md`](docs/PROJECT_REPORT_AND_VIVA.md)
+
