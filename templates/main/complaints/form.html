@@ -19,7 +19,7 @@
 </section>
 
 <section class="card">
-    <form method="post" enctype="multipart/form-data" novalidate>
+    <form id="complaint-form" method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         {% if form.non_field_errors %}
         <div class="error-message">{{ form.non_field_errors }}</div>
@@ -93,7 +93,7 @@
 {% block extra_scripts %}
 <script>
     document.addEventListener("DOMContentLoaded", () => {
-        const formEl = document.querySelector("form");
+        const formEl = document.getElementById("complaint-form");
         const submitBtn = document.getElementById("submit-ai-btn");
         if (formEl && submitBtn && window.bindCompressedPhotoForm) {
             window.bindCompressedPhotoForm(formEl, submitBtn, "AI Analyzing Road Image & Auto-Assigning...");
