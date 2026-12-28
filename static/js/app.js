@@ -170,10 +170,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
-// 9. Shared client-side compression for oversized mobile camera uploads
+// 9. Shared client-side compression & safe mobile upload (avoids Android ERR_UPLOAD_FILE_CHANGED)
 window.compressImageIfLarge = (file, maxBytes = 1200000, maxDim = 1600) =>
     new Promise((resolve) => {
-        if (!file || file.size <= maxBytes || !window.DataTransfer) {
+        if (!file || file.size <= maxBytes) {
             resolve(file);
             return;
         }
@@ -223,6 +223,7 @@ window.compressImageIfLarge = (file, maxBytes = 1200000, maxDim = 1600) =>
 window.bindCompressedPhotoForm = (formEl, submitBtn, loadingText) => {
     if (!formEl || !submitBtn) return;
     const photoInput = formEl.querySelector('input[type="file"]');
+    const originalText = submitBtn.textContent;
     let isSubmitting = false;
 
     formEl.addEventListener("submit", async (e) => {
@@ -231,27 +232,57 @@ window.bindCompressedPhotoForm = (formEl, submitBtn, loadingText) => {
             return;
         }
         const file = photoInput && photoInput.files && photoInput.files[0];
-        if (file && file.size > 1200000 && window.DataTransfer && window.compressImageIfLarge) {
-            e.preventDefault();
+        if (!file || !window.FormData || !window.fetch) {
             isSubmitting = true;
             submitBtn.disabled = true;
             submitBtn.textContent = loadingText;
-            try {
-                const compressed = await window.compressImageIfLarge(file);
-                if (compressed && compressed !== file) {
-                    const dt = new DataTransfer();
-                    dt.items.add(compressed);
-                    photoInput.files = dt.files;
-                }
-            } catch (_) {
-                // Fall back to original file
-            }
-            formEl.submit();
             return;
         }
+
+        // Submit via FormData + fetch without mutating photoInput.files
+        // (mutating input.files with DataTransfer triggers ERR_UPLOAD_FILE_CHANGED on Android Chrome/WebView).
+        e.preventDefault();
         isSubmitting = true;
         submitBtn.disabled = true;
         submitBtn.textContent = loadingText;
+
+        try {
+            const formData = new FormData(formEl);
+            const fieldName = photoInput.name || "photo";
+            let uploadFile = file;
+            if (file.size > 1200000 && window.compressImageIfLarge) {
+                uploadFile = await window.compressImageIfLarge(file);
+            }
+            if (uploadFile === file && file.arrayBuffer) {
+                // Snapshot mobile content:// file into memory so Chromium never throws ERR_UPLOAD_FILE_CHANGED
+                const buf = await file.arrayBuffer();
+                uploadFile = new Blob([buf], { type: file.type || "image/jpeg" });
+                formData.set(fieldName, uploadFile, file.name || "upload.jpg");
+            } else {
+                formData.set(fieldName, uploadFile, uploadFile.name || "upload.jpg");
+            }
+
+            const res = await fetch(formEl.getAttribute("action") || window.location.href, {
+                method: "POST",
+                body: formData,
+                credentials: "same-origin",
+                redirect: "follow",
+            });
+            if (res.redirected && res.url) {
+                window.location.href = res.url;
+                return;
+            }
+            const html = await res.text();
+            document.open();
+            document.write(html);
+            document.close();
+        } catch (err) {
+            console.error("Photo upload failed:", err);
+            isSubmitting = false;
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+            alert("Upload failed. Please re-select the photo and try again.");
+        }
     });
 };
 
