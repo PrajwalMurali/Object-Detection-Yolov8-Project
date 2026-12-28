@@ -627,3 +627,9 @@ class RoadDamageAIAutoDispatchTests(TestCase):
         self.assertContains(detail, "Rate the Repair")
         self.assertContains(detail, reverse("complaint_feedback", args=[c.pk]))
         self.assertNotContains(detail, reverse("complaint_reopen", args=[c.pk]))
+
+    def test_delete_missing_complaint_redirects_gracefully(self):
+        self.client.login(username="admin", password="admin123")
+        res = self.client.get(reverse("complaint_delete", args=[999999]), follow=True)
+        self.assertRedirects(res, reverse("control_dashboard"))
+        self.assertContains(res, "already been deleted")

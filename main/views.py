@@ -492,7 +492,10 @@ def complaint_edit(request, pk):
 
 @login_required
 def complaint_delete(request, pk):
-    complaint = get_object_or_404(Complaint, pk=pk)
+    complaint = Complaint.objects.filter(pk=pk).first()
+    if complaint is None:
+        messages.info(request, "This complaint has already been deleted.")
+        return redirect("dashboard")
     role = get_role(request.user)
     allowed = role == UserProfile.ROLE_SUPER_ADMIN or (
         complaint.citizen_id == request.user.id and complaint.status == C.SUBMITTED
